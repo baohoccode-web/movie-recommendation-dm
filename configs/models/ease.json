@@ -1,0 +1,7 @@
+{
+  "id": "ease",
+  "status": "proposed_pilot_defaults",
+  "params": {
+    "lambda": 500
+  }
+}

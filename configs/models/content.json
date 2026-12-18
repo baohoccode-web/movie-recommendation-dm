@@ -1,0 +1,9 @@
+{
+  "id": "content",
+  "status": "proposed_pilot_defaults",
+  "params": {
+    "features": [
+      "genres"
+    ]
+  }
+}

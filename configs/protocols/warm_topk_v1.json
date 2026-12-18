@@ -1,0 +1,25 @@
+{
+  "status": "proposed_pending_eda",
+  "split": "global_temporal",
+  "fractions": [
+    0.8,
+    0.1,
+    0.1
+  ],
+  "positive_rating_threshold": 4,
+  "ranking": "full",
+  "k": [
+    5,
+    10,
+    20
+  ],
+  "primary_metric": "ndcg@10",
+  "seeds": [
+    42,
+    123,
+    2026
+  ],
+  "fit": "train_only",
+  "exclude_prior_rated": true,
+  "tune_max_trials": 12
+}

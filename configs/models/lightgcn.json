@@ -1,0 +1,10 @@
+{
+  "id": "lightgcn",
+  "status": "proposed_pilot_defaults",
+  "params": {
+    "embedding_dim": 64,
+    "layers": 2,
+    "lr": 0.001,
+    "reg": 0.0001
+  }
+}

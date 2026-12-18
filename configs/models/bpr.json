@@ -1,0 +1,9 @@
+{
+  "id": "bpr",
+  "status": "proposed_pilot_defaults",
+  "params": {
+    "embedding_dim": 64,
+    "lr": 0.001,
+    "reg": 0.0001
+  }
+}

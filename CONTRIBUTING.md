@@ -1,0 +1,2 @@
+# Collaboration
+Work from updated main, branch feat/<task-id>-short-name, docs/... or fix/..., commit small changes. Use PR template. No direct main push after initial bootstrap; PM configure branch protection where available. Request independent review; PM squash merge after CI and reviewer. Do not rewrite shared history. New dependencies/config changes require review. One owner per task; cross-review without self-approval. Record design changes in docs/12_decisions.md.

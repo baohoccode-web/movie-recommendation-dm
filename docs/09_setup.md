@@ -1,0 +1,4 @@
+# Local setup
+Windows PowerShell / Linux; Python 3.12; uv recommended. Clone after remote exists. Run uv sync --group dev; uv run pytest; uv run ruff check .; uv run python -m movie_rec. Alternative: python -m venv .venv; activate; python -m pip install -e ".[dev]"; python -m pytest.
+Device: RTX 4050 6GB + Core 5 210H (user machine); other members hardware TBD. CPU required basic smoke. GPU only advanced models. Check PyTorch/CUDA compatibility from official docs before locking. Do not assume CUDA/driver environment from scaffold. Train sequentially, track GPU peak, batch, seed, CPU RAM.
+Dependency strategy: keep bootstrap minimal, add per feature packages in PR; use optional extras for classical, neural, demo. Pin/commit uv.lock once dependencies installed on target; platform-specific CUDA index recorded, not hardcoded everywhere. No real training command yet; implement CLI after contract and EDA. No credentials or .env in Git.

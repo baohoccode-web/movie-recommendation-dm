@@ -1,0 +1,14 @@
+# Experiment record template
+- Run / task / owner / date:
+- Research question and preregistered hypothesis:
+- Git commit, dependency lock, device:
+- Dataset / source checksum / split fingerprint / protocol:
+- Model config and seed / tuning budget:
+- Command / artifact manifest:
+- Validation decision:
+- Test metrics (only after lock), cohort counts and exclusions:
+- Time / RAM / VRAM:
+- Deviations, errors, fallback / missing outputs:
+- Interpretation, evidence and limitations:
+- AI assistance: what was suggested, what was independently validated:
+- Reviewer / reproduction:

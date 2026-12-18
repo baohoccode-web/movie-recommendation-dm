@@ -1,0 +1,14 @@
+{
+  "status": "planned",
+  "dataset": "ml1m",
+  "protocol": "warm_topk_v1",
+  "models": [
+    "pop",
+    "itemcf",
+    "content",
+    "fpgrowth",
+    "ease",
+    "bpr",
+    "lightgcn"
+  ]
+}

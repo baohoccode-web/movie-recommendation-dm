@@ -1,0 +1,7 @@
+{
+  "id": "itemcf",
+  "status": "proposed_pilot_defaults",
+  "params": {
+    "neighbors": 50
+  }
+}
