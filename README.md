@@ -24,7 +24,13 @@ uv run pytest
 uv run ruff check .
 uv run python -m movie_rec
 ```
-Các lệnh trên chỉ kiểm tra scaffold; chưa tải dữ liệu hay train. Chốt dependency/lock sau spike CPU/CUDA trên máy nhóm. Nếu chưa có uv, xem [setup](docs/09_setup.md).
+Các lệnh trên chỉ kiểm tra scaffold. Để tải và kiểm tra MovieLens 1M, đọc điều khoản GroupLens rồi chạy từ thư mục gốc:
+
+```bash
+uv run python -m movie_rec.data
+```
+
+Xem [hướng dẫn và báo cáo D01](docs/03_datasets.md#d01--tải-và-xác-minh-movielens-1m). Chốt dependency/lock sau spike CPU/CUDA trên máy nhóm. Nếu chưa có uv, xem [setup](docs/09_setup.md).
 
 ## Đọc tài liệu theo thứ tự
 1. [Đề tài và phạm vi](docs/01_project_charter.md)
