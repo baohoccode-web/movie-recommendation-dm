@@ -15,4 +15,8 @@
 - R5 Han et al. (2000), Mining Frequent Patterns without Candidate Generation. https://doi.org/10.1145/342009.335372
 - R6 Anelli et al. (2022), Top-N Recommendation Algorithms: A Quest for the State-of-the-Art. https://arxiv.org/abs/2203.01155
 - R7 GroupLens dataset README links in 03_datasets.md.
+- R8 Ji et al. (2022), A Critical Study on Data Leakage in Recommender System Offline Evaluation. https://arxiv.org/abs/2010.11060
+- R9 Lops, de Gemmis, Semeraro, Content-based Recommender Systems: State of the Art and Trends. https://doi.org/10.1007/978-0-387-85820-3_3
+- R10 Abdollahpouri et al. (2019), Managing Popularity Bias in Recommender Systems with Personalized Re-ranking. https://arxiv.org/abs/1901.07555
+- R11 Han et al. (2004), Mining Frequent Patterns without Candidate Generation: A Frequent-Pattern Tree Approach (extended FP-Growth paper). https://hanj.cs.illinois.edu/pdf/dami04_fptree.pdf
 Read source fully before implementation; record exact formula/table and protocol. R6 uses its own preprocessing and evaluation; numbers not target claims. Find additional content-based sources and recent fair-evaluation papers during method research. Track URL/DOI, year, contribution, dataset, split, metrics, code/license, limitations in method note.

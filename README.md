@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái:** Khởi tạo nghiên cứu; chưa huấn luyện, chưa có kết quả thực nghiệm. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
+**Trạng thái:** Đã audit MovieLens 1M (D01/D02, D02 pending review), chưa huấn luyện và chưa có kết quả benchmark model. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh sáu phương pháp với Most Popular dưới cùng giao thức.
@@ -19,9 +19,9 @@ Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên l
 ## Bắt đầu
 Python 3.12, Git, uv (khuyến nghị). Cài nền tảng và chạy kiểm thử contract:
 ```bash
-uv sync --group dev
-uv run pytest
-uv run ruff check .
+uv sync --group dev --extra eda
+uv run --extra eda pytest
+uv run --extra eda ruff check .
 uv run python -m movie_rec
 ```
 Các lệnh trên chỉ kiểm tra scaffold. Để tải và kiểm tra MovieLens 1M, đọc điều khoản GroupLens rồi chạy từ thư mục gốc:
@@ -30,7 +30,19 @@ Các lệnh trên chỉ kiểm tra scaffold. Để tải và kiểm tra MovieLen
 uv run python -m movie_rec.data
 ```
 
-Xem [hướng dẫn và báo cáo D01](docs/03_datasets.md#d01--tải-và-xác-minh-movielens-1m). Chốt dependency/lock sau spike CPU/CUDA trên máy nhóm. Nếu chưa có uv, xem [setup](docs/09_setup.md).
+Xem [hướng dẫn và báo cáo D01](docs/03_datasets.md#d01--tải-và-xác-minh-movielens-1m). Chốt dependency model sau spike CPU/CUDA trên máy nhóm. Nếu chưa có uv, xem [setup](docs/09_setup.md).
+
+Sau khi D01 đã được xác minh, chạy EDA local bằng extra `eda`:
+
+```bash
+uv sync --group dev --extra eda
+uv run --extra eda python -m movie_rec.data.eda_cli
+uv run --extra eda pytest
+```
+
+Xem [báo cáo D02](reports/d02_ml1m.md), [thống kê JSON](reports/d02_ml1m_summary.json) và [notebook](notebooks/ml1m_d02.ipynb). Kết quả EDA mô tả dữ liệu và khảo sát tính khả thi của protocol đang đề xuất. Chưa có benchmark model hoặc split chính thức.
+
+[D02 final review & protocol readiness](reports/d02_protocol_readiness.md) phân tích tính đại diện của warm validation cohort, các lý do loại user, cutoff sensitivity trong development và những quyết định cần human review trước D03. Tái lập bằng `uv run --locked --extra eda python -m movie_rec.data.eda_readiness` sau khi chạy EDA CLI.
 
 ## Đọc tài liệu theo thứ tự
 1. [Đề tài và phạm vi](docs/01_project_charter.md)

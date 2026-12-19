@@ -39,11 +39,13 @@ Từ thư mục gốc repository, sau khi đọc điều khoản sử dụng:
 uv sync --group dev
 uv run python -m movie_rec.data
 uv run python -m movie_rec.data
-uv run pytest
+uv run pytest tests/unit/test_data_acquisition.py tests/unit/test_ranking.py
 uv run ruff check .
 ```
 
 Lần đầu CLI tải và xác minh. Lần thứ hai dùng lại manifest, đối chiếu checksum và chạy validation trên dữ liệu có sẵn. Nếu không dùng uv, cài package bằng `python -m pip install -e ".[dev]"` trong môi trường riêng rồi dùng `python -m movie_rec.data`. Có thể truyền `--project-root <repo>` khi chạy từ thư mục khác.
+
+Final review D02 bổ sung đối chiếu SHA-256 của từng source member trong ZIP chính thức với các file raw đã giải nén ngay cả khi manifest local đã được tính lại. Kiểm tra chỉ đọc và xác nhận source files hiện tại trùng archive. Xem [protocol readiness](../reports/d02_protocol_readiness.md).
 
 Nếu gặp lỗi chứng chỉ TLS trên Windows, kiểm tra CA bundle đáng tin cậy. Trên máy kiểm tra, cấu hình CA bundle của pip trong phiên PowerShell đã giải quyết được lỗi chứng chỉ:
 

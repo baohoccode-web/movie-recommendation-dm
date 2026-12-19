@@ -114,6 +114,17 @@ def _verify_existing(raw_dir: Path, config: dict) -> dict:
         if file_inventory(raw_dir, manifest["validation"]) != manifest["files"]:
             raise AcquisitionError("Existing files differ from the recorded SHA-256 or size.")
         verify_published_checksum(raw_dir / ARCHIVE)
+        # The manifest may have been regenerated locally. Anchor every source file to
+        # the verified publisher archive as well as its recorded local digest.
+        try:
+            with ZipFile(raw_dir / ARCHIVE) as zipped:
+                for name in SOURCE_FILES:
+                    with zipped.open(f"ml-1m/{name}") as source:
+                        digest = hashlib.file_digest(source, "sha256").hexdigest()
+                    if digest != manifest["files"][name]["sha256"]:
+                        raise AcquisitionError(f"Existing {name} differs from the publisher archive.")
+        except (BadZipFile, KeyError, RuntimeError, EOFError, NotImplementedError) as exc:
+            raise AcquisitionError("Cannot verify source members in the existing archive.") from exc
         result = _validate_release(raw_dir)
         if not result["valid"] or result != manifest["validation"]:
             raise AcquisitionError("Existing dataset failed validation or differs from manifest.")

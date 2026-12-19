@@ -1,5 +1,7 @@
 # EDA & data pipeline
 Owner TV1; TV2 review split/metric; TV3 review graph mapping.
+
+Evidence D02 (pending review): [báo cáo EDA MovieLens 1M](../reports/d02_ml1m.md). Khảo sát temporal split chỉ tạo partitions tạm trong RAM. Đặc tả split/feature và contract bên dưới cần được chốt tại D03 theo task hiện tại sau review nhóm.
 1. Tải official archive vào data/raw/<dataset>/; checksum, extract an toàn; raw bất biến.
 2. Parse schema: ratings(user_id:int64,item_id:int64,rating:float32,timestamp:int64); movies(item_id:int64,title:string,genres:list/string); metadata optional. Validate finite, range, duplicate key, foreign key, timestamp và encoding; ghi reject counts. Duplicate user-item xử lý deterministic: giữ earliest event làm first interaction cho primary hoặc latest-before-cutoff nếu variant, chốt sau EDA; không lấy future để quyết định train.
 3. EDA: số ratings/users/items, sparsity/density, distribution rating/time/activity/movie popularity, genres, missing/duplicate, cohort cold, top support, user clustering exploratory từ train genre profiles (K-means, silhouette/interpretation).

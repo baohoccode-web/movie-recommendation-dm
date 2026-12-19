@@ -169,6 +169,21 @@ def test_existing_corruption_preserved(configured_project, filename):
     assert path.read_bytes() == b"broken"
 
 
+def test_existing_manifest_cannot_certify_modified_source(configured_project):
+    config, root = configured_project
+    manifest = acquire_dataset(config, root)
+    raw = root / "data/raw/ml1m"
+    path = raw / "ratings.dat"
+    changed = b"1::1::4::978300760\n2::1::3::978300761\n"
+    path.write_bytes(changed)
+    manifest["validation"] = validate_dataset(raw)
+    manifest["files"] = acquisition.file_inventory(raw, manifest["validation"])
+    (raw / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(AcquisitionError, match="differs from the publisher archive"):
+        acquire_dataset(config, root)
+    assert path.read_bytes() == changed
+
+
 def test_incomplete_existing_directory(configured_project):
     config, root = configured_project
     raw = root / "data/raw/ml1m"
