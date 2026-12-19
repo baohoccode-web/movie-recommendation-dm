@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái:** D01/D02/D03 đã được TV1 review. D04 Shared Data Contract chờ nghiệm thu và TV2/TV3 review trước D05. Chưa huấn luyện và chưa có kết quả benchmark model. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
+**Trạng thái:** D01–D04 đã được TV1 phê duyệt kỹ thuật. D05 Data Foundation handover chờ independent review và nghiệm thu PR. Chưa huấn luyện và chưa có kết quả benchmark model. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh sáu phương pháp với Most Popular dưới cùng giao thức.
@@ -61,6 +61,10 @@ Xem [contract, schema, ví dụ TV1/TV2/TV3 và review checklist](docs/15_shared
 uv run --locked --extra eda --extra pipeline python -m movie_rec.data.contract_check data/processed/ml1m/warm_topk_v1 data/processed/ml1m/warm_topk_dev70_v1
 ```
 
+### D05 — Data Foundation handover
+
+[Hướng dẫn và checklist TV1/TV2/TV3](docs/16_data_handover.md) · [Báo cáo clean-environment reproducibility](reports/d05_handover_readiness.md).
+
 ## Đọc tài liệu theo thứ tự
 1. [Đề tài và phạm vi](docs/01_project_charter.md)
 2. [Problem definition và câu hỏi nghiên cứu](docs/02_research_questions.md)
@@ -77,6 +81,7 @@ uv run --locked --extra eda --extra pipeline python -m movie_rec.data.contract_c
 13. [Kiểm thử và Definition of Done](docs/13_quality.md)
 14. [Mẫu thí nghiệm](docs/14_experiment_template.md)
 15. [Shared Data Contract và team handover](docs/15_shared_data_contract.md)
+16. [Data Foundation release handover](docs/16_data_handover.md)
 
 ## Quy trình nhóm
 Không push trực tiếp main sau khi khởi tạo. Tạo nhánh theo task, mở PR, reviewer độc lập thực thi test, PM phê duyệt. Xem [CONTRIBUTING](CONTRIBUTING.md) và [AI rules](AGENTS.md). Không commit dataset, model weights, thông tin cá nhân hoặc file bài giảng; chỉ công bố báo cáo tổng hợp đã rà soát.
