@@ -1,0 +1,8 @@
+{
+  "id": "warm_topk_dev70_v1",
+  "status": "approved_development_sensitivity",
+  "primary_protocol_id": "warm_topk_v1",
+  "split": "global_temporal_development",
+  "train_fraction_of_development": [7, 9],
+  "cutoff_timestamps_utc": [974862386, 978133414]
+}

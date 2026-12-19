@@ -11,6 +11,14 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.9"]
+eda = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "matplotlib>=3.9",
+    "ipykernel>=6.29",
+    "nbconvert>=7.16",
+]
+pipeline = ["numpy>=2.0", "pandas>=2.2", "scipy>=1.14"]
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]
 

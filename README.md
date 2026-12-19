@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái:** Khởi tạo nghiên cứu; chưa huấn luyện, chưa có kết quả thực nghiệm. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
+**Trạng thái:** D01–D04 đã được TV1 phê duyệt kỹ thuật. D05 Data Foundation handover chờ independent review và nghiệm thu PR. Chưa huấn luyện và chưa có kết quả benchmark model. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh sáu phương pháp với Most Popular dưới cùng giao thức.
@@ -19,12 +19,51 @@ Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên l
 ## Bắt đầu
 Python 3.12, Git, uv (khuyến nghị). Cài nền tảng và chạy kiểm thử contract:
 ```bash
-uv sync --group dev
-uv run pytest
-uv run ruff check .
+uv sync --locked --group dev --extra eda --extra pipeline
+uv run --locked --extra eda --extra pipeline pytest
+uv run --locked --extra eda --extra pipeline ruff check .
 uv run python -m movie_rec
 ```
-Các lệnh trên chỉ kiểm tra scaffold; chưa tải dữ liệu hay train. Chốt dependency/lock sau spike CPU/CUDA trên máy nhóm. Nếu chưa có uv, xem [setup](docs/09_setup.md).
+Các lệnh trên chỉ kiểm tra scaffold. Để tải và kiểm tra MovieLens 1M, đọc điều khoản GroupLens rồi chạy từ thư mục gốc:
+
+```bash
+uv run python -m movie_rec.data
+```
+
+Xem [hướng dẫn và báo cáo D01](docs/03_datasets.md#d01--tải-và-xác-minh-movielens-1m). Chốt dependency model sau spike CPU/CUDA trên máy nhóm. Nếu chưa có uv, xem [setup](docs/09_setup.md).
+
+Sau khi D01 đã được xác minh, có thể khảo sát lại EDA vào thư mục local riêng bằng extra `eda`. Các report D02 đã review là evidence đầu vào cố định của D03:
+
+```bash
+uv sync --locked --group dev --extra eda --extra pipeline
+uv run --extra eda python -m movie_rec.data.eda_cli --output artifacts/d02_replay
+uv run --extra eda --extra pipeline pytest
+```
+
+Xem [báo cáo D02](reports/d02_ml1m.md), [thống kê JSON](reports/d02_ml1m_summary.json) và [notebook](notebooks/ml1m_d02.ipynb). Kết quả EDA mô tả dữ liệu và khảo sát tính khả thi của protocol đang đề xuất. Chưa có benchmark model hoặc split chính thức.
+
+[D02 final review & protocol readiness](reports/d02_protocol_readiness.md) phân tích tính đại diện của warm validation cohort, các lý do loại user và cutoff sensitivity trong development. Để tái lập đúng provenance D02, dùng branch/commit D02; trên D03 lưu các lần kiểm chứng bổ sung vào thư mục `artifacts/`, ví dụ `uv run --locked --extra eda python -m movie_rec.data.eda_readiness --output artifacts/d02_replay/readiness.json`.
+
+### D03 — Prepare shared data
+
+```bash
+uv run --locked --extra pipeline python -m movie_rec.data.prepare --protocol warm_topk_v1
+uv run --locked --extra pipeline python -m movie_rec.data.prepare --protocol warm_topk_dev70_v1
+```
+
+Chạy sau khi D01 manifest hợp lệ. Lưu local dưới `data/processed/ml1m/<protocol_id>/`; rerun kiểm tra fingerprint và giữ bundle đã xác minh. [Báo cáo D03](reports/d03_pipeline.md) · [schema và loader](docs/05_data_pipeline.md). D02 historical report/provenance thuộc commit `9fa148eafc82d9a55e4d2e54d8ed719888c4e433`; D03 bổ sung trạng thái protocol đã phê duyệt và exact cutoffs.
+
+### D04 — Shared Data Contract
+
+Xem [contract, schema, ví dụ TV1/TV2/TV3 và review checklist](docs/15_shared_data_contract.md) và [báo cáo readiness](reports/d04_integration_readiness.md). Kiểm chứng 7 model input contracts trên train và validation của hai prepared bundles:
+
+```bash
+uv run --locked --extra eda --extra pipeline python -m movie_rec.data.contract_check data/processed/ml1m/warm_topk_v1 data/processed/ml1m/warm_topk_dev70_v1
+```
+
+### D05 — Data Foundation handover
+
+[Hướng dẫn và checklist TV1/TV2/TV3](docs/16_data_handover.md) · [Báo cáo clean-environment reproducibility](reports/d05_handover_readiness.md).
 
 ## Đọc tài liệu theo thứ tự
 1. [Đề tài và phạm vi](docs/01_project_charter.md)
@@ -41,6 +80,8 @@ Các lệnh trên chỉ kiểm tra scaffold; chưa tải dữ liệu hay train. 
 12. [Decision log](docs/12_decisions.md)
 13. [Kiểm thử và Definition of Done](docs/13_quality.md)
 14. [Mẫu thí nghiệm](docs/14_experiment_template.md)
+15. [Shared Data Contract và team handover](docs/15_shared_data_contract.md)
+16. [Data Foundation release handover](docs/16_data_handover.md)
 
 ## Quy trình nhóm
 Không push trực tiếp main sau khi khởi tạo. Tạo nhánh theo task, mở PR, reviewer độc lập thực thi test, PM phê duyệt. Xem [CONTRIBUTING](CONTRIBUTING.md) và [AI rules](AGENTS.md). Không commit dataset, model weights, thông tin cá nhân hoặc file bài giảng; chỉ công bố báo cáo tổng hợp đã rà soát.
