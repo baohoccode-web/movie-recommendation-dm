@@ -16,6 +16,7 @@ Chưa biết tên/thời hạn thật; TV1/TV2/TV3 là placeholders. PM là vai 
 | D02 EDA + protocol readiness | TV1 | D01 | counts, feasibility, no leakage checks |
 | D03 unified data preparation | TV1 | approved D02 | processed primary/sensitivity manifests, mappings, sparse artifacts, fixtures |
 | D04 Shared Data Contract | TV1 + TV2 + TV3 | D03 review | agree bundle interface, candidate/fallback semantics, graph/index contract |
+| D05 Data Handover | TV1 + TV2 + TV3 | D04 acceptance | independent contract/fixture review and shared data handover |
 | E01 evaluator candidates/metrics | TV2 | D04 fixture (start parallel after D03 draft) | toy hand-check + full-ranking test |
 | M01 POP baseline | TV1 | D04,E01 | reproducible smoke run |
 | M02 ItemCF + content | TV1 | D04,E01 | score/fixture + tuning notes |
@@ -30,5 +31,5 @@ Chưa biết tên/thời hạn thật; TV1/TV2/TV3 là placeholders. PM là vai 
 | R01 final report/reproduce/release | PM+all | X01,X02,W01 | one clean clone reproduction, evidence |
 
 ## Milestones (relative, không giả định deadline)
-Task staging follows approved D03 scope: D03 prepares the shared data, and D04 reviews/locks the interface with TV2/TV3 before model integration. Model ownership and experiment scope are unchanged.
+Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
 M0: charter, EDA pilot, lock split + APIs. M1: evaluator+POP complete; then parallel models. M2: all models unit+smoke, validation tuning. M3: freeze/test and analysis. M4: demo/report; 20M only if budget available. Suggested 4–6 weeks if team capacity supports; confirm with course deadline. Cross-review TV1->TV3->TV2->TV1; no self-approval.

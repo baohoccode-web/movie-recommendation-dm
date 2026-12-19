@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái:** D01/D02 đã được TV1 review, D03 data preparation đã chạy trên MovieLens 1M, chờ nghiệm thu và D04 contract review. Chưa huấn luyện và chưa có kết quả benchmark model. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
+**Trạng thái:** D01/D02/D03 đã được TV1 review. D04 Shared Data Contract chờ nghiệm thu và TV2/TV3 review trước D05. Chưa huấn luyện và chưa có kết quả benchmark model. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh sáu phương pháp với Most Popular dưới cùng giao thức.
@@ -53,6 +53,14 @@ uv run --locked --extra pipeline python -m movie_rec.data.prepare --protocol war
 
 Chạy sau khi D01 manifest hợp lệ. Lưu local dưới `data/processed/ml1m/<protocol_id>/`; rerun kiểm tra fingerprint và giữ bundle đã xác minh. [Báo cáo D03](reports/d03_pipeline.md) · [schema và loader](docs/05_data_pipeline.md). D02 historical report/provenance thuộc commit `9fa148eafc82d9a55e4d2e54d8ed719888c4e433`; D03 bổ sung trạng thái protocol đã phê duyệt và exact cutoffs.
 
+### D04 — Shared Data Contract
+
+Xem [contract, schema, ví dụ TV1/TV2/TV3 và review checklist](docs/15_shared_data_contract.md) và [báo cáo readiness](reports/d04_integration_readiness.md). Kiểm chứng 7 model input contracts trên train và validation của hai prepared bundles:
+
+```bash
+uv run --locked --extra eda --extra pipeline python -m movie_rec.data.contract_check data/processed/ml1m/warm_topk_v1 data/processed/ml1m/warm_topk_dev70_v1
+```
+
 ## Đọc tài liệu theo thứ tự
 1. [Đề tài và phạm vi](docs/01_project_charter.md)
 2. [Problem definition và câu hỏi nghiên cứu](docs/02_research_questions.md)
@@ -68,6 +76,7 @@ Chạy sau khi D01 manifest hợp lệ. Lưu local dưới `data/processed/ml1m/
 12. [Decision log](docs/12_decisions.md)
 13. [Kiểm thử và Definition of Done](docs/13_quality.md)
 14. [Mẫu thí nghiệm](docs/14_experiment_template.md)
+15. [Shared Data Contract và team handover](docs/15_shared_data_contract.md)
 
 ## Quy trình nhóm
 Không push trực tiếp main sau khi khởi tạo. Tạo nhánh theo task, mở PR, reviewer độc lập thực thi test, PM phê duyệt. Xem [CONTRIBUTING](CONTRIBUTING.md) và [AI rules](AGENTS.md). Không commit dataset, model weights, thông tin cá nhân hoặc file bài giảng; chỉ công bố báo cáo tổng hợp đã rà soát.

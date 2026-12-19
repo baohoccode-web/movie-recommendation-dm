@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from scipy.sparse import csr_matrix
 
+from movie_rec.contracts import BundleMetadata, UnknownEntityError
 from movie_rec.data.eda_readiness import cohort_audit
 from movie_rec.data.eda_temporal import global_temporal_split
 from movie_rec.data.validation import GENRES
@@ -18,6 +19,15 @@ UNKNOWN_INDEX = -1
 MAPPING_VERSION = "sorted-raw-id-v1"
 
 
+def _integer_array(values) -> np.ndarray:
+    array = np.asarray(values)
+    if array.size and array.dtype.kind not in {"i", "u"}:
+        raise TypeError("Raw IDs and internal indices must be integers.")
+    if array.dtype.kind == "u" and np.any(array > np.iinfo(np.int64).max):
+        raise ValueError("ID exceeds the signed int64 representation.")
+    return array.astype(np.int64, copy=False)
+
+
 @dataclass(frozen=True)
 class IndexMapping:
     """Sorted raw IDs define contiguous internal indices; unknown IDs encode as -1."""
@@ -25,14 +35,14 @@ class IndexMapping:
     raw_ids: np.ndarray
 
     def __post_init__(self) -> None:
-        ids = np.array(self.raw_ids, dtype=np.int64, copy=True)
+        ids = _integer_array(self.raw_ids).copy()
         if ids.ndim != 1 or np.any(ids[1:] <= ids[:-1]):
             raise ValueError("Mapping IDs must be one-dimensional, unique and ascending.")
         ids.setflags(write=False)
         object.__setattr__(self, "raw_ids", ids)
 
     def encode(self, raw_ids) -> np.ndarray:
-        values = np.asarray(raw_ids, dtype=np.int64)
+        values = _integer_array(raw_ids)
         flat = values.ravel()
         positions = np.searchsorted(self.raw_ids, flat)
         result = np.full(flat.shape, UNKNOWN_INDEX, dtype=np.int64)
@@ -42,7 +52,7 @@ class IndexMapping:
         return result.reshape(values.shape)
 
     def decode(self, indices) -> np.ndarray:
-        indices = np.asarray(indices, dtype=np.int64)
+        indices = _integer_array(indices)
         if np.any(indices < 0) or np.any(indices >= len(self.raw_ids)):
             raise IndexError("Unknown or out-of-range internal index.")
         return self.raw_ids[indices]
@@ -170,6 +180,17 @@ class TrainBundle:
     dataset_id: str | None = None
     protocol_id: str | None = None
     processed_fingerprint: str | None = None
+    metadata: BundleMetadata | None = None
+
+    @property
+    def catalog_ids(self) -> tuple[int, ...]:
+        """Raw train-catalog IDs in internal item-index order."""
+        return tuple(self.mapping.items.raw_ids.tolist())
+
+    @property
+    def popularity(self) -> np.ndarray:
+        """Train positive item counts in internal item-index order."""
+        return self.activity["item_positive_count"].copy()
 
     @property
     def positive_pairs(self) -> np.ndarray:
@@ -202,6 +223,49 @@ class EvaluationPartition:
     dataset_id: str | None = None
     protocol_id: str | None = None
     processed_fingerprint: str | None = None
+    metadata: BundleMetadata | None = None
+
+    @property
+    def eligible_user_ids(self) -> tuple[int, ...]:
+        return tuple(self.mapping.users.decode(self.eligible_users).tolist())
+
+    @property
+    def candidate_catalog_ids(self) -> tuple[int, ...]:
+        return tuple(self.mapping.items.raw_ids.tolist())
+
+    def _user_index(self, user_id: int) -> int:
+        encoded = self.mapping.users.encode(user_id)
+        if encoded.ndim != 0:
+            raise TypeError("Expected one raw user ID.")
+        index = int(encoded)
+        if index == UNKNOWN_INDEX:
+            raise UnknownEntityError(f"Raw user ID {user_id} is absent from train mapping.")
+        return index
+
+    def is_eligible(self, user_id: int) -> bool:
+        try:
+            index = self._user_index(user_id)
+        except UnknownEntityError:
+            return False
+        return bool(index in self.eligible_users)
+
+    def candidate_ids(self, user_id: int) -> tuple[int, ...]:
+        """Public raw-ID boundary, including candidates with zero train positives."""
+        return tuple(
+            self.mapping.items.decode(self.candidate_indices(self._user_index(user_id))).tolist()
+        )
+
+    def relevant_ids(self, user_id: int) -> tuple[int, ...]:
+        return tuple(
+            self.mapping.items.decode(self.relevant_indices(self._user_index(user_id))).tolist()
+        )
+
+    def prior_observed_ids(self, user_id: int) -> tuple[int, ...]:
+        return tuple(
+            self.mapping.items.decode(
+                _row_items(self.prior_observed, self._user_index(user_id))
+            ).tolist()
+        )
 
     def candidate_indices(self, user_index: int) -> np.ndarray:
         """Full train catalog minus all prior rated items for the known user."""
@@ -209,6 +273,10 @@ class EvaluationPartition:
 
     def relevant_indices(self, user_index: int) -> np.ndarray:
         return _row_items(self.relevant, user_index)
+
+
+# D04 public name. The D03 name and index-oriented methods remain compatible.
+EvaluationBundle = EvaluationPartition
 
 
 def build_train(train: pd.DataFrame, movies: pd.DataFrame, threshold: int) -> TrainBundle:

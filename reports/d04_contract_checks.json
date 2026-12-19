@@ -1,0 +1,168 @@
+[
+  {
+    "contract_version": "shared-data-v1",
+    "data": {
+      "dataset_id": "ml1m",
+      "item_mapping_fingerprint": "37e20be082031af57d1a83cf13dad9ad858c6a6c2ee89a52fd9e5d5407fa99cf",
+      "mapping_version": "sorted-raw-id-v1",
+      "preprocessing_version": "d03-v1",
+      "processed_fingerprint": "515f4540dd4f562784b410c8423befa2b8d0a2565d3a4790b35db1795a30cf9c",
+      "protocol_id": "warm_topk_v1",
+      "schema_version": "ml1m-prepared-v1",
+      "source_fingerprint": "65a3b6bfaaa40ca59c0177ec66c1d8e57f19acfba0aa69615d74b496ce3ef187",
+      "train_split_fingerprint": "9c660c3df74e284309999cbcfe3627bf32d7b472a9b612f28bd433a4cc190c3f",
+      "user_mapping_fingerprint": "77b6ec0a59b319b0097fade0a2f557a3f67b294db0e90c7a6b9c99811bec009d"
+    },
+    "methods": {
+      "bpr_mf": {
+        "positive_pairs": 463021,
+        "seeded_sample_size": 8,
+        "status": "pass"
+      },
+      "content": {
+        "genre_shape": [
+          3662,
+          18
+        ],
+        "profile_shape": [
+          5400,
+          18
+        ],
+        "status": "pass"
+      },
+      "ease": {
+        "binary_csr_shape": [
+          5400,
+          3662
+        ],
+        "positive_nnz": 463021,
+        "status": "pass"
+      },
+      "fp_growth": {
+        "baskets": 5400,
+        "empty_baskets": 4,
+        "status": "pass",
+        "total_positive_items": 463021
+      },
+      "itemcf": {
+        "csr_shape": [
+          5400,
+          3662
+        ],
+        "explicit_nnz": 800168,
+        "positive_nnz": 463021,
+        "status": "pass"
+      },
+      "lightgcn": {
+        "edges": 463021,
+        "item_node_offset": 5400,
+        "nodes": 9062,
+        "status": "pass"
+      },
+      "most_popular": {
+        "popularity_shape": [
+          3662
+        ],
+        "positive_count": 463021,
+        "status": "pass"
+      }
+    },
+    "train_shape": [
+      5400,
+      3662
+    ],
+    "validation": {
+      "candidate_entries": 1680231,
+      "catalog_items": 3662,
+      "eligible_users": 492,
+      "partition": "validation",
+      "relevant_pairs": 12648,
+      "status": "pass"
+    },
+    "zero_positive_items": 193,
+    "zero_positive_users": 4
+  },
+  {
+    "contract_version": "shared-data-v1",
+    "data": {
+      "dataset_id": "ml1m",
+      "item_mapping_fingerprint": "28f03ff331da2dd9ceda2c25219dd8d6ac4c52e989f87083c3a91831625dba15",
+      "mapping_version": "sorted-raw-id-v1",
+      "preprocessing_version": "d03-v1",
+      "processed_fingerprint": "313dfc44fbd757d900c1692f985f75f613e5a306143615245daf61b4f7ac294c",
+      "protocol_id": "warm_topk_dev70_v1",
+      "schema_version": "ml1m-prepared-v1",
+      "source_fingerprint": "65a3b6bfaaa40ca59c0177ec66c1d8e57f19acfba0aa69615d74b496ce3ef187",
+      "train_split_fingerprint": "a5fafc7306afd78ace45d78b7d7d244c7cae68227a002820afb44ad2eb63e7e2",
+      "user_mapping_fingerprint": "12a3562b60fb0c0b60ccadbfd30c22506f6be55e963067aa255249e33ad80301"
+    },
+    "methods": {
+      "bpr_mf": {
+        "positive_pairs": 407879,
+        "seeded_sample_size": 8,
+        "status": "pass"
+      },
+      "content": {
+        "genre_shape": [
+          3633,
+          18
+        ],
+        "profile_shape": [
+          4870,
+          18
+        ],
+        "status": "pass"
+      },
+      "ease": {
+        "binary_csr_shape": [
+          4870,
+          3633
+        ],
+        "positive_nnz": 407879,
+        "status": "pass"
+      },
+      "fp_growth": {
+        "baskets": 4870,
+        "empty_baskets": 5,
+        "status": "pass",
+        "total_positive_items": 407879
+      },
+      "itemcf": {
+        "csr_shape": [
+          4870,
+          3633
+        ],
+        "explicit_nnz": 700148,
+        "positive_nnz": 407879,
+        "status": "pass"
+      },
+      "lightgcn": {
+        "edges": 407879,
+        "item_node_offset": 4870,
+        "nodes": 8503,
+        "status": "pass"
+      },
+      "most_popular": {
+        "popularity_shape": [
+          3633
+        ],
+        "positive_count": 407879,
+        "status": "pass"
+      }
+    },
+    "train_shape": [
+      4870,
+      3633
+    ],
+    "validation": {
+      "candidate_entries": 2076216,
+      "catalog_items": 3633,
+      "eligible_users": 606,
+      "partition": "validation",
+      "relevant_pairs": 22789,
+      "status": "pass"
+    },
+    "zero_positive_items": 189,
+    "zero_positive_users": 5
+  }
+]

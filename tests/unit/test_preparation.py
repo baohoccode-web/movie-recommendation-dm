@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from movie_rec.data.negative_sampling import NegativeSampler
 from movie_rec.data.preparation import (
     GENRE_LABELS,
     IndexMapping,
@@ -166,3 +167,8 @@ def test_train_transformations_do_not_depend_on_test_only_values(toy):
     np.testing.assert_array_equal(before.item_genres, after.item_genres)
     np.testing.assert_array_equal(before.user_genre_profiles, after.user_genre_profiles)
     np.testing.assert_array_equal(before.negative_pool(0), after.negative_pool(0))
+    np.testing.assert_array_equal(before.popularity, after.popularity)
+    np.testing.assert_array_equal(
+        NegativeSampler(before, 42).sample_for_pair(0, 0, 15),
+        NegativeSampler(after, 42).sample_for_pair(0, 0, 15),
+    )

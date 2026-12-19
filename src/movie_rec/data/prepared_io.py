@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 import numpy as np
 from scipy.sparse import csr_matrix, load_npz, save_npz
 
+from movie_rec.contracts import BundleMetadata
 from movie_rec.data.acquisition import sha256
 from movie_rec.data.preparation import (
     GENRE_LABELS,
@@ -124,8 +125,21 @@ def read_manifest(directory: Path) -> dict:
             raise PreparedDataError("Manifest artifact inventory is incomplete or unexpected.")
         if manifest["processed_fingerprint"] != canonical_hash(manifest["identity"]):
             raise PreparedDataError("Processed identity fingerprint mismatch.")
-        if manifest["identity"]["artifacts"] != manifest["artifacts"]:
-            raise PreparedDataError("Processed identity and artifact inventory disagree.")
+        for key in (
+            "dataset_id",
+            "source_fingerprint",
+            "protocol_id",
+            "config_hash",
+            "cutoff_timestamps_utc",
+            "schema_version",
+            "preprocessing_version",
+            "mapping_version",
+            "split_fingerprints",
+            "mapping_fingerprints",
+            "artifacts",
+        ):
+            if manifest["identity"][key] != manifest[key]:
+                raise PreparedDataError(f"Processed identity and manifest disagree: {key}")
         return manifest
     except (OSError, KeyError, TypeError, ValueError) as exc:
         if isinstance(exc, PreparedDataError):
@@ -161,6 +175,10 @@ def verify_prepared(directory: Path) -> dict:
 
 def _load_mapping(directory: Path, manifest: dict) -> IndexMappings:
     arrays = _npz_read(directory / "train/mapping.npz")
+    if set(arrays) != {"user_ids", "item_ids"} or any(
+        array.dtype != np.int64 for array in arrays.values()
+    ):
+        raise PreparedDataError("Mapping columns or dtypes disagree with prepared schema.")
     mapping = IndexMappings(IndexMapping(arrays["user_ids"]), IndexMapping(arrays["item_ids"]))
     for axis, ids in (("users", mapping.users.raw_ids), ("items", mapping.items.raw_ids)):
         if array_fingerprint({"raw_ids": ids}) != manifest["mapping_fingerprints"][axis]:
@@ -170,6 +188,25 @@ def _load_mapping(directory: Path, manifest: dict) -> IndexMappings:
 
 def _load_ratings(path: Path, mapping: IndexMappings) -> Interactions:
     arrays = _npz_read(path)
+    expected_types = {
+        "user_id": np.int64,
+        "item_id": np.int64,
+        "rating": np.float32,
+        "timestamp": np.int64,
+        "user_index": np.int64,
+        "item_index": np.int64,
+        "unknown_user": np.bool_,
+        "unknown_item": np.bool_,
+    }
+    if set(arrays) != set(expected_types) or any(
+        array.shape != arrays["rating"].shape
+        or array.ndim != 1
+        or array.dtype != expected_types[key]
+        for key, array in arrays.items()
+    ):
+        raise PreparedDataError(
+            "Partition columns, dtypes or lengths disagree with prepared schema."
+        )
     ratings = Interactions(
         *(
             arrays[k]
@@ -186,15 +223,33 @@ def _load_ratings(path: Path, mapping: IndexMappings) -> Interactions:
     return ratings
 
 
-def _load_csr(path: Path, shape: tuple[int, int]) -> csr_matrix:
+def _load_csr(path: Path, shape: tuple[int, int], dtype) -> csr_matrix:
     matrix = load_npz(path)
     if (
         not isinstance(matrix, csr_matrix)
         or matrix.shape != shape
+        or matrix.dtype != dtype
         or not matrix.has_canonical_format
     ):
         raise PreparedDataError(f"Invalid CSR shape or format: {path.name}")
+    if dtype == np.uint8 and np.any(matrix.data != 1):
+        raise PreparedDataError(f"Nonbinary interaction entries: {path.name}")
     return matrix
+
+
+def _bundle_metadata(manifest: dict) -> BundleMetadata:
+    return BundleMetadata(
+        dataset_id=manifest["dataset_id"],
+        protocol_id=manifest["protocol_id"],
+        processed_fingerprint=manifest["processed_fingerprint"],
+        schema_version=manifest["schema_version"],
+        preprocessing_version=manifest["preprocessing_version"],
+        mapping_version=manifest["mapping_version"],
+        source_fingerprint=manifest["source_fingerprint"],
+        train_split_fingerprint=manifest["split_fingerprints"]["train"],
+        user_mapping_fingerprint=manifest["mapping_fingerprints"]["users"],
+        item_mapping_fingerprint=manifest["mapping_fingerprints"]["items"],
+    )
 
 
 def load_train_bundle(directory: Path) -> TrainBundle:
@@ -206,18 +261,38 @@ def load_train_bundle(directory: Path) -> TrainBundle:
     if ratings.unknown_user.any() or ratings.unknown_item.any():
         raise PreparedDataError("Unknown IDs in train.")
     explicit, observed, positive = (
-        _load_csr(directory / f"train/{name}.npz", mapping.shape)
-        for name in ("explicit", "observed", "positive")
+        _load_csr(directory / f"train/{name}.npz", mapping.shape, dtype)
+        for name, dtype in (
+            ("explicit", np.float32),
+            ("observed", np.uint8),
+            ("positive", np.uint8),
+        )
     )
     metadata = json.loads((directory / "train/movies.json").read_text(encoding="utf-8"))
     features = _npz_read(directory / "train/features.npz")
-    if tuple(features["genre_labels"].tolist()) != GENRE_LABELS:
+    if (
+        set(features) != {"genre_labels", "item_genres", "user_genre_profiles"}
+        or tuple(features["genre_labels"].tolist()) != GENRE_LABELS
+    ):
         raise PreparedDataError("Unexpected genre vocabulary.")
     activity = _npz_read(directory / "train/activity.npz")
+    expected_activity = {
+        "user_observed_count": len(mapping.users),
+        "user_positive_count": len(mapping.users),
+        "item_observed_count": len(mapping.items),
+        "item_positive_count": len(mapping.items),
+    }
+    if set(activity) != set(expected_activity) or any(
+        value.dtype != np.int64 or value.shape != (expected_activity[key],)
+        for key, value in activity.items()
+    ):
+        raise PreparedDataError("Train activity axes or dtypes disagree with mapping.")
     if (
         [row["item_id"] for row in metadata] != mapping.items.raw_ids.tolist()
         or features["item_genres"].shape != (len(mapping.items), len(GENRE_LABELS))
         or features["user_genre_profiles"].shape != (len(mapping.users), len(GENRE_LABELS))
+        or features["item_genres"].dtype != np.uint8
+        or features["user_genre_profiles"].dtype != np.float32
     ):
         raise PreparedDataError("Train metadata or feature axes disagree with mapping.")
     return TrainBundle(
@@ -234,6 +309,7 @@ def load_train_bundle(directory: Path) -> TrainBundle:
         manifest["dataset_id"],
         manifest["protocol_id"],
         manifest["processed_fingerprint"],
+        _bundle_metadata(manifest),
     )
 
 
@@ -245,9 +321,15 @@ def load_evaluation_partition(directory: Path, name: str) -> EvaluationPartition
     mapping = _load_mapping(directory, manifest)
     prefix = directory / "evaluation" / name
     ratings = _load_ratings(prefix / "ratings.npz", mapping)
-    prior = _load_csr(prefix / "prior_observed.npz", mapping.shape)
-    relevant = _load_csr(prefix / "relevant.npz", mapping.shape)
-    eligible = _npz_read(prefix / "eligible_users.npz")["user_indices"]
+    prior = _load_csr(prefix / "prior_observed.npz", mapping.shape, np.uint8)
+    relevant = _load_csr(prefix / "relevant.npz", mapping.shape, np.uint8)
+    eligible_arrays = _npz_read(prefix / "eligible_users.npz")
+    if (
+        set(eligible_arrays) != {"user_indices"}
+        or eligible_arrays["user_indices"].dtype != np.int64
+    ):
+        raise PreparedDataError("Eligible user indices disagree with prepared schema.")
+    eligible = eligible_arrays["user_indices"]
     if relevant.multiply(prior).nnz or not np.array_equal(
         eligible, np.flatnonzero(np.diff(relevant.indptr))
     ):
@@ -263,7 +345,12 @@ def load_evaluation_partition(directory: Path, name: str) -> EvaluationPartition
         manifest["dataset_id"],
         manifest["protocol_id"],
         manifest["processed_fingerprint"],
+        _bundle_metadata(manifest),
     )
+
+
+# Explicit partition selector remains mandatory for both public names.
+load_evaluation_bundle = load_evaluation_partition
 
 
 def _matrix_bytes(matrix: csr_matrix) -> int:

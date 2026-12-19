@@ -50,7 +50,7 @@ data/processed/ml1m/<protocol_id>/
 
 ```python
 from pathlib import Path
-from movie_rec.data.prepared_io import load_train_bundle, load_evaluation_partition
+from movie_rec.data.prepared_io import load_train_bundle, load_evaluation_bundle
 
 path = Path("data/processed/ml1m/warm_topk_v1")
 train = load_train_bundle(path)
@@ -59,7 +59,7 @@ if user_index >= 0:
     # Negative pool is derived from TRAIN observed only.
     pool = train.negative_pool(user_index)
 # TV2/evaluator only, separate reader; never pass this into a model's fit method.
-validation = load_evaluation_partition(path, "validation")
+validation = load_evaluation_bundle(path, "validation")
 ```
 
 `TrainBundle` không có validation/test fields; loader verify và đọc chỉ `train/` kể cả khi test artifacts không tồn tại. `EvaluationPartition` đọc mapping và evaluation partition được chỉ định, kiểm tra relevant không overlap seen. Hai reader trả dataset/protocol ID và processed fingerprint để kiểm tra dùng đúng bundle. Raw IDs tại score boundary theo `Scorer`; internal nonnegative axis; unknown encode `-1`, decode invalid index trả lỗi. User/item mapping fit từ train, sort raw IDs tăng dần, không giả định raw IDs liên tục. Held-out unknown rows được giữ và flag tường minh.
@@ -76,4 +76,4 @@ validation = load_evaluation_partition(path, "validation")
 
 Zero-positive user giữ train mapping, empty basket, zero genre profile và isolated node; không eligible warm. Zero-positive item giữ candidate catalog và metadata, zero positive count/degree, vẫn có observed rating. Scoring/fallback và cold evaluation riêng phải thống nhất D04, log missing scores; chưa có trained embeddings. Rating vắng mặt là missing explicit feedback; CSR structural zero chỉ dùng cho lưu trữ, `observed` mask phân biệt observed/absent. Đọc docs/04_methods.md và references R1–R5, R8–R11 cho nền tảng Data Mining; slide gốc chưa được cung cấp.
 ## Handoff
-Common SplitBundle: train, validation, test, movie_catalog, index maps, positive threshold, protocol id, fingerprint. TV1 bàn giao fixture + schema + manifest + CLI; các model không tự split.
+TV1 bàn giao `TrainBundle` và `EvaluationBundle` qua các reader độc lập, fixture, schema, manifest và CLI. D04 bổ sung raw-ID accessors, `BundleMetadata`, `NegativeSampler`, capability và fallback wrapper. `EvaluationPartition` và `load_evaluation_partition` vẫn sử dụng được. Xem [D04 shared contract](15_shared_data_contract.md) để review schema từng field và ví dụ cho từng thành viên. Các model dùng shared split; TV2/TV3 review trước D05.
