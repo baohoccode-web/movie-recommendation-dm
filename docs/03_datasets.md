@@ -111,3 +111,13 @@ Kiểm chứng trên Windows: 38/38 tests đạt (33 tests D01 với fixture t�
 - Nhóm cần xác nhận global temporal cutoffs, warm eligibility, cold cohort và xử lý duplicate theo docs/05_data_pipeline.md và docs/06_evaluation.md trước khi khóa protocol. D01 bảo toàn dữ liệu gốc và không thực hiện split, EDA chuyên sâu, training hay tải 20M.
 
 **Ghi nhận AI và kiểm chứng:** AI hỗ trợ thiết kế downloader/manifest, code, synthetic fixtures, kiểm tra license và chạy smoke test. TV1 cần tự đọc điều khoản, đối chiếu SHA-256 local với bảng trên, review cách đếm duplicate/foreign key trên các fixture và xác nhận kết quả kiểm tra. TV2/TV3 review độc lập trước khi PM phê duyệt PR. Chưa có xác nhận của con người hay kết quả benchmark model.
+
+## D03 normalized schema (ml1m-prepared-v1)
+
+| Table | Columns |
+|---|---|
+| ratings | `user_id:int64`, `item_id:int64`, `rating:float32` (original integer value 1–5 preserved), `timestamp:int64` Unix seconds UTC; `user_index:int64`, `item_index:int64`, `unknown_user:bool`, `unknown_item:bool` |
+| movies | `item_id:int`, `title:str` decoded from Latin-1 and saved UTF-8, `genres:list[str]` split at `|` |
+| users | `user_id:int64` only; demographics excluded from prepared features |
+
+Normalized rating arrays are sorted chronologically by timestamp, then raw user/item IDs within ties. All valid source rows are accounted for; duplicate and invalid raw rows are rejected by D01/D03 instead of silently dropping them. Unknown index `-1` applies only to IDs absent from train. Full metadata is local in `catalog/`; model metadata is filtered to train catalog in mapping order. For full artifact schema/loader, see [D03 pipeline](05_data_pipeline.md).

@@ -1,0 +1,479 @@
+{
+  "manifest": {
+    "dataset_id": "ml1m",
+    "source_fingerprint": "65a3b6bfaaa40ca59c0177ec66c1d8e57f19acfba0aa69615d74b496ce3ef187",
+    "source_files": {
+      "ml-1m.zip": {
+        "bytes": 5917549,
+        "sha256": "a6898adb50b9ca05aa231689da44c217cb524e7ebd39d264c56e2832f2c54e20"
+      },
+      "ratings.dat": {
+        "bytes": 24594131,
+        "sha256": "506d64ca44484487c11dc2d9a28de5c54948213e6b96285e298afe28d6ea4e0f",
+        "records": 1000209
+      },
+      "movies.dat": {
+        "bytes": 171308,
+        "sha256": "0140fc2356357c1a851d0f52e893a1e4d3696df632c4141cea8d5bc3d621f0b9",
+        "records": 3883
+      },
+      "users.dat": {
+        "bytes": 134368,
+        "sha256": "1dc3a95300cb19f7c10e027daf29b8cdf1d908dab65b5edfb45950aa389a10a3",
+        "records": 6040
+      },
+      "README": {
+        "bytes": 5577,
+        "sha256": "2d5ddce86ccbd247207456165827b4b9ddf27282bca93807d4c763e28414f133"
+      }
+    },
+    "source_validation_version": "d01-v1",
+    "full_dataset_records": 1000209,
+    "protocol_id": "warm_topk_dev70_v1",
+    "resolved_protocol": {
+      "id": "warm_topk_dev70_v1",
+      "status": "approved_development_sensitivity",
+      "split": "global_temporal_development",
+      "cutoff_timestamps_utc": [
+        974862386,
+        978133414
+      ],
+      "tie_policy": "earlier_partition",
+      "candidate_catalog": "all_train_observed_items",
+      "population": "warm_returning_users",
+      "positive_rating_threshold": 4,
+      "ranking": "full",
+      "k": [
+        5,
+        10,
+        20
+      ],
+      "primary_metric": "ndcg@10",
+      "seeds": [
+        42,
+        123,
+        2026
+      ],
+      "fit": "train_only",
+      "exclude_prior_rated": true,
+      "tune_max_trials": 12,
+      "primary_protocol_id": "warm_topk_v1",
+      "train_fraction_of_development": [
+        7,
+        9
+      ]
+    },
+    "config_hashes": {
+      "dataset": "b33932b59276c56fe1f6b6cdd21e0bb7a05fc6b2aa3246f17dc0c1a11e2e6cea",
+      "protocols": {
+        "warm_topk_v1": "803b3086026e01450ec8a10f3a61342cd08cd1e34409e9bfffb3102a122036ca",
+        "warm_topk_dev70_v1": "004d74f0bafa92109d0961660be01e32a4c2bf7b7f254fb5a4c24465ba5011e9"
+      }
+    },
+    "config_hash": "3e6643091a8d27f164f53b29c68c8eb9b63e55c8c4a985a7f8c06179eb4e0446",
+    "cutoff_timestamps_utc": [
+      974862386,
+      978133414
+    ],
+    "boundaries": [
+      {
+        "target_cumulative_rows": 700147,
+        "timestamp": 974862386,
+        "utc": "2000-11-22T03:06:26+00:00",
+        "tied_rows": 4,
+        "actual_cumulative_rows": 700148,
+        "overshoot_rows": 1
+      },
+      {
+        "target_cumulative_rows": 900189,
+        "timestamp": 978133414,
+        "utc": "2000-12-29T23:43:34+00:00",
+        "tied_rows": 1,
+        "actual_cumulative_rows": 900189,
+        "overshoot_rows": 0
+      }
+    ],
+    "code_base_revision": "9fa148eafc82d9a55e4d2e54d8ed719888c4e433",
+    "source_code_sha256": {
+      "acquisition.py": "fae387386cb239d498ea170a52c9cc97c929e2e61e407eb58d4004b5337f8ca5",
+      "validation.py": "4445dc94b54b9b0881d822c8e0fd9228d7ef4d361144682b27cfcca5d25e4a6c",
+      "eda.py": "ab84c6be913032a32e4dd5828357e095af6e97bffa5154201a5b495c95d4abf2",
+      "eda_temporal.py": "1e3f7aaac43d308d2e7af0545c69f7076be2faadc1c9edc6472aa257432fa0a8",
+      "eda_readiness.py": "84da777828498b2423323800bdb07164cbc8f7d978bbc50b208f04c53d0c1cc2",
+      "eda_math_audit.py": "e22b65638d88975a2d66806ee00a6d56d03f67020e2ae9d398482b712f25d08e",
+      "preparation.py": "cad741d67c0f1585181dd928054c9fedb9f0a3bf586491f398512ea2fb6fbe0a",
+      "prepared_io.py": "fe07cd6b425b36ac851f0ef67fe4053c48d3a0caad1d3c16f1161db450143301",
+      "prepare.py": "09fe6a4d6580c2a0d35bc29d550143af9936285ca5953d47e6fc71f49bf99c8b"
+    },
+    "dependency_lock_sha256": "f42dc65c73014e6a3ccfa21f8c4da4e6be10f55eced1a92762af853c225e6dad",
+    "dependencies": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scipy": "1.18.1"
+    },
+    "validation": {
+      "d01_valid": true,
+      "d01_archive_and_files_verified": true,
+      "complete_unique_chronological_partitions": true,
+      "timestamp_ties_preserved": true,
+      "train_mappings_only": true,
+      "held_out_pairs_absent_from_train_matrices": true,
+      "explicit_rating_values_preserved": true,
+      "independent_cohort_audit": {
+        "status": "pass",
+        "reference_sha256": "2a9554daa2bda708a1a4cdca95f5d79dca62175f6ee8f1c92c5ea598fbf1a91b",
+        "eda_summary_sha256": "31681f9380c7c8982d0e933f0869aea5520c122ae063da7c73d30b5bb87dbd39",
+        "cutoff_and_partition_counts_match": true,
+        "train_catalog_and_positive_users_match": true,
+        "eligibility_relevance_candidate_counts_match": true
+      }
+    },
+    "schema_version": "ml1m-prepared-v1",
+    "preprocessing_version": "d03-v1",
+    "mapping_version": "sorted-raw-id-v1",
+    "positive_threshold": 4,
+    "mapping_fingerprints": {
+      "users": "12a3562b60fb0c0b60ccadbfd30c22506f6be55e963067aa255249e33ad80301",
+      "items": "28f03ff331da2dd9ceda2c25219dd8d6ac4c52e989f87083c3a91831625dba15"
+    },
+    "split_fingerprints": {
+      "train": "a5fafc7306afd78ace45d78b7d7d244c7cae68227a002820afb44ad2eb63e7e2",
+      "validation": "45988261b886c08734ba2693af78f32597f028dd126394d5f105682369c722b5"
+    },
+    "partition_counts": {
+      "train": {
+        "records": 700148,
+        "users": 4870,
+        "items": 3633,
+        "positives": 407879,
+        "min_timestamp": 956703932,
+        "max_timestamp": 974862386,
+        "array_bytes": 32206808,
+        "fraction_of_saved_events": 0.7777788886556045,
+        "fraction_of_full_dataset": 0.7000016996447742
+      },
+      "validation": {
+        "records": 200041,
+        "users": 1786,
+        "items": 3475,
+        "positives": 112951,
+        "min_timestamp": 974862390,
+        "max_timestamp": 978133414,
+        "array_bytes": 9201886,
+        "fraction_of_saved_events": 0.22222111134439546,
+        "fraction_of_full_dataset": 0.19999920016716508
+      }
+    },
+    "evaluation": {
+      "validation": {
+        "partition_events": 200041,
+        "partition_users": 1786,
+        "partition_items": 3475,
+        "cold_users_vs_train": 1141,
+        "cold_items_vs_train": 45,
+        "new_users_vs_prior": 1141,
+        "new_items_vs_prior": 45,
+        "eligible_users": 606,
+        "eligible_relevant_pairs": 22789,
+        "distinct_relevant_items": 2560,
+        "exclusive_exclusion_funnel": [
+          {
+            "reason": "no_partition_events",
+            "users": 4225,
+            "partition_events": 0,
+            "partition_positive_pairs": 0,
+            "fraction_of_partition_users": 0.0
+          },
+          {
+            "reason": "cold_user_no_train_rating",
+            "users": 1141,
+            "partition_events": 156731,
+            "partition_positive_pairs": 90048,
+            "fraction_of_partition_users": 0.6388577827547592
+          },
+          {
+            "reason": "observed_user_no_train_positive",
+            "users": 2,
+            "partition_events": 179,
+            "partition_positive_pairs": 109,
+            "fraction_of_partition_users": 0.0011198208286674132
+          },
+          {
+            "reason": "no_partition_positive",
+            "users": 37,
+            "partition_events": 88,
+            "partition_positive_pairs": 0,
+            "fraction_of_partition_users": 0.020716685330347144
+          },
+          {
+            "reason": "positive_items_all_cold",
+            "users": 0,
+            "partition_events": 0,
+            "partition_positive_pairs": 0,
+            "fraction_of_partition_users": 0.0
+          },
+          {
+            "reason": "in_catalog_positives_all_previously_seen",
+            "users": 0,
+            "partition_events": 0,
+            "partition_positive_pairs": 0,
+            "fraction_of_partition_users": 0.0
+          },
+          {
+            "reason": "eligible",
+            "users": 606,
+            "partition_events": 43043,
+            "partition_positive_pairs": 22794,
+            "fraction_of_partition_users": 0.3393057110862262
+          }
+        ],
+        "positive_pair_funnel": {
+          "all_partition_positive_pairs": 112951,
+          "with_train_positive_history": 22794,
+          "also_in_train_catalog": 22789,
+          "previously_seen_excluded": 0,
+          "relevant_pairs": 22789
+        },
+        "relevant_items_per_eligible_user": {
+          "count": 606,
+          "mean": 37.6056105610561,
+          "std": 68.06484411812926,
+          "min": 1.0,
+          "p01": 1.0,
+          "p05": 1.0,
+          "p25": 3.0,
+          "median": 12.0,
+          "p75": 42.0,
+          "p90": 105.5,
+          "p95": 162.0,
+          "p99": 287.7500000000002,
+          "max": 658.0
+        },
+        "candidates_per_eligible_user": {
+          "count": 606,
+          "mean": 3426.09900990099,
+          "std": 215.67118375891155,
+          "min": 2193.0,
+          "p01": 2621.3,
+          "p05": 2984.0,
+          "p25": 3345.0,
+          "median": 3500.0,
+          "p75": 3580.0,
+          "p90": 3615.0,
+          "p95": 3625.0,
+          "p99": 3628.0,
+          "max": 3629.0
+        },
+        "total_candidate_scores": 2076216,
+        "eligible_users_with_at_least_k_candidates": {
+          "5": 606,
+          "10": 606,
+          "20": 606
+        },
+        "unknown_user_events": 156731,
+        "unknown_item_events": 61,
+        "events_with_any_unknown_id": 156754
+      }
+    },
+    "train_statistics": {
+      "shape": [
+        4870,
+        3633
+      ],
+      "explicit_nnz": 700148,
+      "observed_nnz": 700148,
+      "positive_nnz": 407879,
+      "zero_positive_users": 5,
+      "zero_positive_items": 189,
+      "genre_labels": [
+        "Action",
+        "Adventure",
+        "Animation",
+        "Children's",
+        "Comedy",
+        "Crime",
+        "Documentary",
+        "Drama",
+        "Fantasy",
+        "Film-Noir",
+        "Horror",
+        "Musical",
+        "Mystery",
+        "Romance",
+        "Sci-Fi",
+        "Thriller",
+        "War",
+        "Western"
+      ],
+      "item_genres_shape": [
+        3633,
+        18
+      ],
+      "user_genre_profiles_shape": [
+        4870,
+        18
+      ],
+      "csr_bytes": {
+        "explicit": 5620668,
+        "observed": 3520224,
+        "positive": 2058879
+      },
+      "feature_bytes": 416034,
+      "mapping_bytes": 68024,
+      "activity_bytes": 136048
+    },
+    "evaluation_matrix_bytes": {
+      "validation": {
+        "prior_observed": 3520224,
+        "relevant": 133429
+      }
+    },
+    "artifacts": {
+      "catalog/movies.json": {
+        "bytes": 491733,
+        "sha256": "dff969559fca627ab024957219193efd6ca90e053baa9da0b40967359b06cf89"
+      },
+      "catalog/users.npz": {
+        "bytes": 9379,
+        "sha256": "67ca03c5c109f1690ef66f8a2b35e405a9f04146d794b4d25ca4704d5317f0f5"
+      },
+      "evaluation/validation/eligible_users.npz": {
+        "bytes": 1234,
+        "sha256": "e43f4d03185cb5ed9f3b24a76647c829b81616473bec2e0bc5fd02d9c089d6ce"
+      },
+      "evaluation/validation/prior_observed.npz": {
+        "bytes": 1001436,
+        "sha256": "14e2de45638595f441bd4fe3c1c1bd7cb303a5ae2761f764c8bdae302e4f3ff9"
+      },
+      "evaluation/validation/ratings.npz": {
+        "bytes": 1243745,
+        "sha256": "8da1a82da2618ab89bb4a86f0f99ce45a10efa3aa3ca326188fbf5e22af5b122"
+      },
+      "evaluation/validation/relevant.npz": {
+        "bytes": 39648,
+        "sha256": "8492a8c3fc8b1d8e66867458836512f91cc5de678e599589950fca417c723326"
+      },
+      "train/activity.npz": {
+        "bytes": 31093,
+        "sha256": "41406c60e01328391d7733dd59e47012fab9ab5dc5404db013a8d0408b7840a2"
+      },
+      "train/explicit.npz": {
+        "bytes": 1322212,
+        "sha256": "cf251d24df3d975ba0cced96cda2e8255e58b0d95816c48fb67cb990598cdf75"
+      },
+      "train/features.npz": {
+        "bytes": 157348,
+        "sha256": "1a193788ca050d53c6de94a4ae7c9e6c4b90bc34fbfd32a543ebf4e924513dff"
+      },
+      "train/mapping.npz": {
+        "bytes": 13342,
+        "sha256": "5263d604e758285556e3c32a1ba4b722bc9471bc9bc53d4244170e6997b1ddbb"
+      },
+      "train/movies.json": {
+        "bytes": 461987,
+        "sha256": "901bcb75578a7d64708399ae04227a8d3f95fa5d3af33e2705fe1b6b83d44352"
+      },
+      "train/observed.npz": {
+        "bytes": 1001436,
+        "sha256": "14e2de45638595f441bd4fe3c1c1bd7cb303a5ae2761f764c8bdae302e4f3ff9"
+      },
+      "train/positive.npz": {
+        "bytes": 597896,
+        "sha256": "68c8a11c83a1f44f13df47ba7d010755c82880a322024d0df870cd65797a75bc"
+      },
+      "train/ratings.npz": {
+        "bytes": 4330923,
+        "sha256": "2b2894d9893fc46afe125eae08dadd67aa8fb3972a5d664ddf53a76c242fe042"
+      }
+    },
+    "identity": {
+      "dataset_id": "ml1m",
+      "source_fingerprint": "65a3b6bfaaa40ca59c0177ec66c1d8e57f19acfba0aa69615d74b496ce3ef187",
+      "protocol_id": "warm_topk_dev70_v1",
+      "config_hash": "3e6643091a8d27f164f53b29c68c8eb9b63e55c8c4a985a7f8c06179eb4e0446",
+      "cutoff_timestamps_utc": [
+        974862386,
+        978133414
+      ],
+      "schema_version": "ml1m-prepared-v1",
+      "preprocessing_version": "d03-v1",
+      "mapping_version": "sorted-raw-id-v1",
+      "split_fingerprints": {
+        "train": "a5fafc7306afd78ace45d78b7d7d244c7cae68227a002820afb44ad2eb63e7e2",
+        "validation": "45988261b886c08734ba2693af78f32597f028dd126394d5f105682369c722b5"
+      },
+      "mapping_fingerprints": {
+        "users": "12a3562b60fb0c0b60ccadbfd30c22506f6be55e963067aa255249e33ad80301",
+        "items": "28f03ff331da2dd9ceda2c25219dd8d6ac4c52e989f87083c3a91831625dba15"
+      },
+      "artifacts": {
+        "catalog/movies.json": {
+          "bytes": 491733,
+          "sha256": "dff969559fca627ab024957219193efd6ca90e053baa9da0b40967359b06cf89"
+        },
+        "catalog/users.npz": {
+          "bytes": 9379,
+          "sha256": "67ca03c5c109f1690ef66f8a2b35e405a9f04146d794b4d25ca4704d5317f0f5"
+        },
+        "evaluation/validation/eligible_users.npz": {
+          "bytes": 1234,
+          "sha256": "e43f4d03185cb5ed9f3b24a76647c829b81616473bec2e0bc5fd02d9c089d6ce"
+        },
+        "evaluation/validation/prior_observed.npz": {
+          "bytes": 1001436,
+          "sha256": "14e2de45638595f441bd4fe3c1c1bd7cb303a5ae2761f764c8bdae302e4f3ff9"
+        },
+        "evaluation/validation/ratings.npz": {
+          "bytes": 1243745,
+          "sha256": "8da1a82da2618ab89bb4a86f0f99ce45a10efa3aa3ca326188fbf5e22af5b122"
+        },
+        "evaluation/validation/relevant.npz": {
+          "bytes": 39648,
+          "sha256": "8492a8c3fc8b1d8e66867458836512f91cc5de678e599589950fca417c723326"
+        },
+        "train/activity.npz": {
+          "bytes": 31093,
+          "sha256": "41406c60e01328391d7733dd59e47012fab9ab5dc5404db013a8d0408b7840a2"
+        },
+        "train/explicit.npz": {
+          "bytes": 1322212,
+          "sha256": "cf251d24df3d975ba0cced96cda2e8255e58b0d95816c48fb67cb990598cdf75"
+        },
+        "train/features.npz": {
+          "bytes": 157348,
+          "sha256": "1a193788ca050d53c6de94a4ae7c9e6c4b90bc34fbfd32a543ebf4e924513dff"
+        },
+        "train/mapping.npz": {
+          "bytes": 13342,
+          "sha256": "5263d604e758285556e3c32a1ba4b722bc9471bc9bc53d4244170e6997b1ddbb"
+        },
+        "train/movies.json": {
+          "bytes": 461987,
+          "sha256": "901bcb75578a7d64708399ae04227a8d3f95fa5d3af33e2705fe1b6b83d44352"
+        },
+        "train/observed.npz": {
+          "bytes": 1001436,
+          "sha256": "14e2de45638595f441bd4fe3c1c1bd7cb303a5ae2761f764c8bdae302e4f3ff9"
+        },
+        "train/positive.npz": {
+          "bytes": 597896,
+          "sha256": "68c8a11c83a1f44f13df47ba7d010755c82880a322024d0df870cd65797a75bc"
+        },
+        "train/ratings.npz": {
+          "bytes": 4330923,
+          "sha256": "2b2894d9893fc46afe125eae08dadd67aa8fb3972a5d664ddf53a76c242fe042"
+        }
+      }
+    },
+    "processed_fingerprint": "313dfc44fbd757d900c1692f985f75f613e5a306143615245daf61b4f7ac294c",
+    "manifest_fingerprint": "e0b373ed374ce6c17df8958ce7980bbc7670b5eed5144e2817f2a2d531565945"
+  },
+  "reused_existing_bundle": false,
+  "storage_bytes": 10719110,
+  "timing_seconds": {
+    "verify_and_load": 12.839,
+    "prepare_and_audit": 2.244,
+    "save_verify_roundtrip": 2.965,
+    "total": 18.048
+  }
+}

@@ -1,11 +1,16 @@
 {
-  "status": "proposed_pending_eda",
+  "id": "warm_topk_v1",
+  "status": "approved_for_d03",
   "split": "global_temporal",
   "fractions": [
     0.8,
     0.1,
     0.1
   ],
+  "cutoff_timestamps_utc": [975768738, 978133414],
+  "tie_policy": "earlier_partition",
+  "candidate_catalog": "all_train_observed_items",
+  "population": "warm_returning_users",
   "positive_rating_threshold": 4,
   "ranking": "full",
   "k": [

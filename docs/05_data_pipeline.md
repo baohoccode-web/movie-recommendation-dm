@@ -1,12 +1,79 @@
 # EDA & data pipeline
 Owner TV1; TV2 review split/metric; TV3 review graph mapping.
 
-Evidence D02 (pending review): [báo cáo EDA MovieLens 1M](../reports/d02_ml1m.md). Khảo sát temporal split chỉ tạo partitions tạm trong RAM. Đặc tả split/feature và contract bên dưới cần được chốt tại D03 theo task hiện tại sau review nhóm.
+Evidence: [D02 EDA](../reports/d02_ml1m.md) và [final protocol readiness](../reports/d02_protocol_readiness.md), TV1 đã chấp thuận design D03. Interface và scoring contract tiếp tục review tại D04.
 1. Tải official archive vào data/raw/<dataset>/; checksum, extract an toàn; raw bất biến.
 2. Parse schema: ratings(user_id:int64,item_id:int64,rating:float32,timestamp:int64); movies(item_id:int64,title:string,genres:list/string); metadata optional. Validate finite, range, duplicate key, foreign key, timestamp và encoding; ghi reject counts. Duplicate user-item xử lý deterministic: giữ earliest event làm first interaction cho primary hoặc latest-before-cutoff nếu variant, chốt sau EDA; không lấy future để quyết định train.
 3. EDA: số ratings/users/items, sparsity/density, distribution rating/time/activity/movie popularity, genres, missing/duplicate, cohort cold, top support, user clustering exploratory từ train genre profiles (K-means, silhouette/interpretation).
-4. Split đề xuất là global chronological cutoffs (80/10/10 percent events; timestamp ties cùng partition), primary warm user/item. Định nghĩa catalog chỉ item có interaction train; optional cold-item catalog riêng metadata có sẵn tại cutoff. Freeze cutoffs và partition checksum trước train. Nếu val/test không đủ warm cases thì chỉnh protocol sau pilot và log trước test.
+4. Split primary đã được TV1 phê duyệt là global chronological cutoffs (80/10/10 percent events; timestamp ties cùng partition, nhóm tie ở cutoff nằm phía trước), warm returning users. Catalog gồm mọi item có rating train, kể cả zero-positive. Sensitivity 70/20 chỉ trong development horizon, ID riêng. Khóa cutoff và partition fingerprint trong processed manifest. Cold-item catalog/protocol riêng cần review availability.
 5. Encode contiguous user/item indices fit train, store maps + raw IDs; val/test unknown flags; không silently drop. Feature transformations, graph, rule baskets, popularity fit train only. Test all prior observed items filter; nếu không retrain after val, val observations dùng filter tại test nhưng không làm training feature. Ghi rõ as-of policy.
-6. Save schema + splits parquet/npz theo dataset/protocol version; manifest includes input SHA256, git commit, params, counts, cutoffs, seed, schema version. Dùng local cache, không commit data.
+6. Save schema + splits bằng NPZ/JSON theo dataset/protocol version; manifest includes input SHA256, code revision/source hashes, config/lock fingerprints, counts, cutoffs và schema version. Dùng local immutable cache, không commit data.
+
+## D03 implementation — shared preparation
+
+```bash
+uv sync --locked --group dev --extra eda --extra pipeline
+uv run --locked --extra pipeline python -m movie_rec.data.prepare --protocol warm_topk_v1
+uv run --locked --extra pipeline python -m movie_rec.data.prepare --protocol warm_topk_dev70_v1
+uv run --locked --extra eda --extra pipeline pytest
+```
+
+`prepare.py` tái sử dụng loader D01/D02 và `global_temporal_split` đã audit, tính lại cutoff và đối chiếu D02 readiness trước ghi. `preparation.py` tạo train mapping/CSR, normalize train metadata, content profiles và các evaluation partitions. `prepared_io.py` ghi staging cùng filesystem, kiểm tra manifest + file SHA-256 rồi publish. Nếu bundle tồn tại, tái tạo trong staging, so fingerprint và kiểm chứng file hiện có. Identical bundle được dùng lại, incompatible/corrupt bundle trả lỗi và bảo toàn thư mục. Có thể chọn `--output-root` khác để kiểm tra tái lập độc lập.
+
+```text
+data/processed/ml1m/<protocol_id>/
+  manifest.json
+  catalog/
+    movies.json                  # catalog metadata đầy đủ local, ngoài model input
+    users.npz                    # raw user ID catalog, không demographics
+  train/
+    mapping.npz                  # sorted user_ids, item_ids (int64)
+    ratings.npz                  # explicit raw & internal columns
+    explicit.npz                # float32 CSR
+    observed.npz                # uint8 CSR, all train observations
+    positive.npz                # uint8 CSR, ratings >=4
+    movies.json                 # only train catalog, aligned item axis
+    features.npz                # genre_labels, item_genres uint8, user_genre_profiles float32
+    activity.npz                # user/item observed & positive counts int64
+  evaluation/
+    validation/
+      ratings.npz               # raw/internal columns + unknown flags
+      prior_observed.npz        # all train-rated pairs in mapped axes
+      relevant.npz              # warm relevant positive pairs, binary CSR
+      eligible_users.npz        # internal train user indices int64
+    test/                       # same files, primary only; prior includes train+val
+```
+
+`manifest.json` chứa `schema_version=ml1m-prepared-v1`, `preprocessing_version=d03-v1`, `mapping_version=sorted-raw-id-v1`, source file checksums, protocol/config snapshot/hash, code base revision và source SHA-256, dependency lock, actual split counts/fractions/cutoff ties, logical split/mapping fingerprints, artifact hashes/sizes, validation, cohort/exclusion counts và `processed_fingerprint`. Hash semantic identity không phụ thuộc runtime; self-fingerprint của manifest kiểm tra nội dung. Kiểm chứng local không thay cho chữ ký publisher; D01 đã anchor raw files vào official archive. Mọi artifact data được Git ignore. NPZ dùng typed numerical arrays và CSR, load `allow_pickle=False`; UTF-8 JSON dùng cho metadata/manifest dễ kiểm tra. Không cần thêm Parquet engine hoặc dense user-item matrices.
+
+### Model-facing interface (D04 review pending)
+
+```python
+from pathlib import Path
+from movie_rec.data.prepared_io import load_train_bundle, load_evaluation_partition
+
+path = Path("data/processed/ml1m/warm_topk_v1")
+train = load_train_bundle(path)
+user_index = int(train.mapping.users.encode(1))
+if user_index >= 0:
+    # Negative pool is derived from TRAIN observed only.
+    pool = train.negative_pool(user_index)
+# TV2/evaluator only, separate reader; never pass this into a model's fit method.
+validation = load_evaluation_partition(path, "validation")
+```
+
+`TrainBundle` không có validation/test fields; loader verify và đọc chỉ `train/` kể cả khi test artifacts không tồn tại. `EvaluationPartition` đọc mapping và evaluation partition được chỉ định, kiểm tra relevant không overlap seen. Hai reader trả dataset/protocol ID và processed fingerprint để kiểm tra dùng đúng bundle. Raw IDs tại score boundary theo `Scorer`; internal nonnegative axis; unknown encode `-1`, decode invalid index trả lỗi. User/item mapping fit từ train, sort raw IDs tăng dần, không giả định raw IDs liên tục. Held-out unknown rows được giữ và flag tường minh.
+
+| Phương pháp | Input chung |
+|---|---|
+| Most Popular | `train.activity["item_positive_count"]` theo mapped item axis |
+| ItemCF | `train.positive`, `train.explicit` cho optional explicit-rating variant; `train.observed` làm mask |
+| Content | `train.item_genres` (18 genre multi-hot taxonomy chính thức), `train.user_genre_profiles` = mean genre vector của positive train history |
+| FP-Growth | `train.positive_basket(user_index)`, sorted unique mapped item indices, kể cả empty baskets |
+| BPR-MF | `train.positive_pairs`, `train.negative_pool(user_index)` = catalog minus mọi train rating; held-out positives không được dùng để loại pool |
+| EASE | `train.positive` sparse binary; solver/matrix inverse thuộc nhiệm vụ model |
+| LightGCN | `train.graph_edges()` shape 2×E user-to-item edges; node user `0..U-1`, item `U..U+I-1`; TV3 tạo symmetric adjacency/normalization trên train |
+
+Zero-positive user giữ train mapping, empty basket, zero genre profile và isolated node; không eligible warm. Zero-positive item giữ candidate catalog và metadata, zero positive count/degree, vẫn có observed rating. Scoring/fallback và cold evaluation riêng phải thống nhất D04, log missing scores; chưa có trained embeddings. Rating vắng mặt là missing explicit feedback; CSR structural zero chỉ dùng cho lưu trữ, `observed` mask phân biệt observed/absent. Đọc docs/04_methods.md và references R1–R5, R8–R11 cho nền tảng Data Mining; slide gốc chưa được cung cấp.
 ## Handoff
 Common SplitBundle: train, validation, test, movie_catalog, index maps, positive threshold, protocol id, fingerprint. TV1 bàn giao fixture + schema + manifest + CLI; các model không tự split.
