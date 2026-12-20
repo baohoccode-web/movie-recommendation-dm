@@ -1,6 +1,7 @@
 """Full-ranking evaluation for a fitted D04 scorer."""
 
 import json
+from contextvars import ContextVar
 from math import log2
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +17,9 @@ from movie_rec.data.preparation import EvaluationBundle, TrainBundle
 from movie_rec.evaluation.aggregation import aggregate_at_k
 from movie_rec.evaluation.metrics import validate_k
 from movie_rec.evaluation.recommendation import recommend_with_fallback
+
+# Only the verified runner scopes this permission to a single scoring call.
+_test_scope: ContextVar[tuple | None] = ContextVar("e01_test_scope", default=None)
 
 
 def _saved_metadata(train: TrainBundle, scorer: Scorer) -> ModelArtifactMetadata:
@@ -60,6 +64,17 @@ def _evaluate(
     ks: tuple[int, ...] = (5, 10, 20),
     novelty_alpha: float = 1.0,
 ) -> dict:
+    if evaluation.name == "test":
+        scope = _test_scope.get()
+        if scope is None or not (
+            scope[0] is train
+            and scope[1] is evaluation
+            and scope[2] is scorer
+            and scope[3] is checkpoint_metadata
+            and scope[4] == ks
+        ):
+            raise ContractError("Test requires a verified frozen run")
+        _test_scope.set(None)
     require_compatible_bundles(train, evaluation)
     metadata = getattr(scorer, "model_metadata", None)
     if metadata is None:

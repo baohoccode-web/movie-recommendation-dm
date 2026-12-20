@@ -371,8 +371,95 @@ def test_runner_and_cli(data, tmp_path, monkeypatch, capsys, adapter):
     assert old["experiment_hash"] == new["experiment_hash"]
     with pytest.raises(FileExistsError):
         original(tmp_path, root=tmp_path, frozen=revised)
+
+    def integer_alpha(path):
+        obj = original_read(path)
+        return {**obj, "novelty_alpha": 1} if path.name == "ml1m_benchmark.json" else obj
+
+    monkeypatch.setattr(runner, "read", integer_alpha)
+    equivalent = original(tmp_path, root=tmp_path)
+    runner.freeze(equivalent)
+    with pytest.raises(FileExistsError):
+        original(tmp_path, root=tmp_path, frozen=equivalent)
+    assert runner._test_scope.get() is None
     monkeypatch.setattr(runner, "read", original_read)
     (directory / "checkpoint" / "pop_counts.json").write_text("{}")
     with pytest.raises(ValueError, match="intact"):
         original(tmp_path, root=tmp_path, frozen=directory)
-    assert calls == ["validation", "validation", "test", "validation"]
+    assert calls == ["validation", "validation", "test", "validation", "validation"]
+
+
+def test_internal_test_requires_verified_run(data, monkeypatch):
+    train, _, test = data
+    pop = MostPopular()
+    pop.fit(train)
+    monkeypatch.setattr(pop, "score", lambda *_: pytest.fail("unlocked scoring"))
+    with pytest.raises(ValueError, match="verified"):
+        runner._evaluate(train, test, pop)
+
+
+def test_alpha_identity():
+    config = {
+        "model": {"id": "pop", "params": {}},
+        "version": "1",
+        "seed": None,
+        "data": {},
+        "protocol": {},
+        "novelty_alpha": 1.0,
+    }
+    assert runner.experiment_hash(config) == runner.experiment_hash({**config, "novelty_alpha": 1})
+    with pytest.raises(ValueError):
+        runner.experiment_hash({**config, "novelty_alpha": True})
+
+
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "metrics.json",
+        "per_user.parquet",
+        "logs/timing.json",
+        "checkpoint/model_metadata.json",
+        "checkpoint/pop_counts.json",
+        "partition",
+        "fingerprint",
+        "macro",
+        "duplicate",
+        "missing_user",
+        "nan",
+    ],
+)
+def test_freeze_requires_validation_evidence(data, tmp_path, monkeypatch, fault):
+    def bind(bundle):
+        meta = replace(bundle.metadata, dataset_id="ml1m", protocol_id="warm_topk_v1")
+        return replace(bundle, metadata=meta, dataset_id="ml1m", protocol_id=meta.protocol_id)
+
+    monkeypatch.setattr(runner, "load_train_bundle", lambda _: bind(data[0]))
+    monkeypatch.setattr(runner, "read_manifest", lambda _: prepared_manifest())
+    monkeypatch.setattr(runner, "load_evaluation_bundle", lambda *_: bind(data[1]))
+    path = runner.run(tmp_path, root=tmp_path)
+    if "." in fault:
+        (path / fault).unlink()
+    elif fault in {"duplicate", "missing_user", "nan"}:
+        file = path / "per_user.parquet"
+        frame = pd.read_parquet(file)
+        if fault == "duplicate":
+            frame.iloc[1] = frame.iloc[0]
+        elif fault == "missing_user":
+            frame = frame.iloc[1:]
+        else:
+            frame.loc[0, "precision"] = float("nan")
+        frame.to_parquet(file, index=False)
+    else:
+        file = path / "metrics.json"
+        obj = runner.read(file)
+        if fault == "macro":
+            obj["by_k"]["10"]["macro"]["recall"] = 0
+        else:
+            obj["partition" if fault == "partition" else "processed_fingerprint"] = "wrong"
+        file.write_text(json.dumps(obj))
+    manifest = runner.read(path / "manifest.json")
+    manifest["files"] = runner.inventory(path)
+    (path / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(ValueError):
+        runner.freeze(path)
+    assert not (path / "frozen.json").exists()

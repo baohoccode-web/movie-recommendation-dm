@@ -14,8 +14,9 @@ from movie_rec.data.prepared_io import (
     load_train_bundle,
     read_manifest,
 )
-from movie_rec.evaluation.evaluator import _evaluate
+from movie_rec.evaluation.evaluator import _evaluate, _test_scope
 from movie_rec.experiments.artifacts import digest, environment, finish, inventory, read, write
+from movie_rec.experiments.evidence import verify_evidence
 from movie_rec.models.pop import MostPopular
 
 MODELS = {"pop": (MostPopular, MostPopular.model_version)}
@@ -75,6 +76,9 @@ def resolve(train, model_id, manifest):
 
 def experiment_hash(config: dict) -> str:
     """Identify a scientific run independently of labels and tuning metadata."""
+    alpha = config["novelty_alpha"]
+    if isinstance(alpha, bool) or alpha != 1:
+        raise ValueError("E01 fixes novelty_alpha at 1")
     protocol = config["protocol"]
     return canonical_hash(
         {
@@ -88,7 +92,7 @@ def experiment_hash(config: dict) -> str:
                 for key, value in protocol.items()
                 if key not in {"status", "description", "seeds", "tune_max_trials"}
             },
-            "novelty_alpha": config["novelty_alpha"],
+            "novelty_alpha": float(alpha),
         }
     )
 
@@ -105,6 +109,7 @@ def verify_validation(directory: Path):
         or config["data"]["protocol_id"] != config["protocol"]["id"]
     ):
         raise ValueError("Expected intact primary validation artifacts")
+    verify_evidence(directory, manifest, config)
     return manifest
 
 
@@ -137,6 +142,7 @@ def run(data: Path, model_id="pop", *, root=Path("artifacts"), frozen: Path | No
     env = environment()
     partition = "test" if frozen is not None else "validation"
     adapter, version = MODELS[model_id]
+    load_seconds = None
     if frozen is not None:
         verify_frozen(frozen, config, env)
         ModelArtifactMetadata.load_for_train(
@@ -145,7 +151,9 @@ def run(data: Path, model_id="pop", *, root=Path("artifacts"), frozen: Path | No
             model_id=model_id,
             model_version=version,
         )
+        start = perf_counter()
         model = adapter.load(frozen / "checkpoint", train)
+        load_seconds = perf_counter() - start
         fit_seconds = None
     else:
         model = adapter(**config["model"]["params"])
@@ -169,15 +177,26 @@ def run(data: Path, model_id="pop", *, root=Path("artifacts"), frozen: Path | No
     )
     evaluation = load_evaluation_bundle(data, partition)
     start = perf_counter()
-    report = _evaluate(
-        train,
-        evaluation,
-        model,
-        checkpoint_metadata=metadata,
-        ks=tuple(config["protocol"]["k"]),
-        novelty_alpha=config["novelty_alpha"],
-    )
+    if evaluation.name != partition:
+        raise ValueError("Unexpected evaluation partition")
+    ks = tuple(config["protocol"]["k"])
+    token = None
+    if frozen is not None:
+        token = _test_scope.set((train, evaluation, model, metadata, ks))
+    try:
+        report = _evaluate(
+            train,
+            evaluation,
+            model,
+            checkpoint_metadata=metadata,
+            ks=ks,
+            novelty_alpha=config["novelty_alpha"],
+        )
+    finally:
+        if token is not None:
+            _test_scope.reset(token)
     timing = {
+        "checkpoint_load_seconds": load_seconds,
         "fit_seconds": fit_seconds,
         "evaluation_seconds": perf_counter() - start,
         "recommendation_seconds": report["recommendation_seconds"],
