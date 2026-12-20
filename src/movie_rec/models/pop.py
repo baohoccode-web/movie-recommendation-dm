@@ -28,6 +28,10 @@ class MostPopular:
     def capabilities(self) -> ModelCapabilities:
         return ModelCapabilities(supports_zero_positive_items=True)
 
+    @property
+    def model_metadata(self) -> ModelArtifactMetadata | None:
+        return self._metadata
+
     def fit(self, train: TrainBundle) -> None:
         metadata = ModelArtifactMetadata.from_train(self.model_id, self.model_version, train)
         counts = train.popularity
