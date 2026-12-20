@@ -1,8 +1,10 @@
 """Full-ranking evaluation for a fitted D04 scorer."""
 
+import json
 from math import log2
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from time import perf_counter
-from typing import Protocol
 
 from movie_rec.contracts import (
     ContractError,
@@ -16,18 +18,29 @@ from movie_rec.evaluation.metrics import validate_k
 from movie_rec.evaluation.recommendation import recommend_with_fallback
 
 
-class FittedScorer(Scorer, Protocol):
-    model_id: str
-    model_version: str
-
-    @property
-    def model_metadata(self) -> ModelArtifactMetadata | None: ...
+def _saved_metadata(train: TrainBundle, scorer: Scorer) -> ModelArtifactMetadata:
+    """A D04 adapter can expose its fit provenance solely through save()."""
+    save = getattr(scorer, "save", None)
+    if not callable(save):
+        raise ContractError("Missing model metadata and D04 save method")
+    with TemporaryDirectory(prefix="e01-") as tmp:
+        directory = Path(tmp)
+        save(directory)
+        path = directory / "model_metadata.json"
+        try:
+            identity = json.loads(path.read_text(encoding="utf-8"))
+            model_id, version = identity["model_id"], identity["model_version"]
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            raise ContractError("Missing or invalid D04 model metadata") from exc
+        return ModelArtifactMetadata.load_for_train(
+            path, train, model_id=model_id, model_version=version
+        )
 
 
 def evaluate(
     train: TrainBundle,
     evaluation: EvaluationBundle,
-    scorer: FittedScorer,
+    scorer: Scorer,
     *,
     ks: tuple[int, ...] = (5, 10, 20),
     novelty_alpha: float = 1.0,
@@ -41,17 +54,27 @@ def evaluate(
 def _evaluate(
     train: TrainBundle,
     evaluation: EvaluationBundle,
-    scorer: FittedScorer,
+    scorer: Scorer,
     *,
+    checkpoint_metadata: ModelArtifactMetadata | None = None,
     ks: tuple[int, ...] = (5, 10, 20),
     novelty_alpha: float = 1.0,
 ) -> dict:
     require_compatible_bundles(train, evaluation)
     metadata = getattr(scorer, "model_metadata", None)
-    if not isinstance(
-        metadata, ModelArtifactMetadata
-    ) or metadata != ModelArtifactMetadata.from_train(scorer.model_id, scorer.model_version, train):
-        raise ContractError("Model metadata missing or incompatible with training fingerprint")
+    if metadata is None:
+        metadata = checkpoint_metadata or _saved_metadata(train, scorer)
+    if not isinstance(metadata, ModelArtifactMetadata):
+        raise ContractError("Invalid model metadata")
+    expected = ModelArtifactMetadata.from_train(
+        getattr(scorer, "model_id", metadata.model_id),
+        getattr(scorer, "model_version", metadata.model_version),
+        train,
+    )
+    if metadata != expected or (
+        checkpoint_metadata is not None and checkpoint_metadata != expected
+    ):
+        raise ContractError("Model metadata incompatible with training fingerprint")
     if evaluation.name not in ("validation", "test"):
         raise ValueError("unknown evaluation partition")
     for k in ks:

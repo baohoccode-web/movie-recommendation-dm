@@ -199,7 +199,109 @@ def test_protocol_matches_preparation(data, protocol_id, monkeypatch):
             runner.resolve(train, "pop", prepared_manifest(protocol_id))
 
 
-def test_runner_and_cli(data, tmp_path, monkeypatch, capsys):
+class D04Only:
+    """Only the methods and property required by D04 Recommender."""
+
+    def __init__(self):
+        self._base = MostPopular()
+
+    @property
+    def capabilities(self):
+        return self._base.capabilities
+
+    def fit(self, train):
+        self._base.fit(train)
+
+    def score(self, user_id, candidate_ids):
+        return self._base.score(user_id, candidate_ids)
+
+    def save(self, directory):
+        assert directory.is_dir() and not any(directory.iterdir())
+        self._base.save(directory)
+
+    @classmethod
+    def load(cls, directory, train):
+        model = cls()
+        model._base = MostPopular.load(directory, train)
+        return model
+
+
+def test_d04_only_matches_baseline_and_rejects_wrong_train(data, monkeypatch):
+    train, val, _ = data
+    adapter = D04Only()
+    pop = MostPopular()
+    for model in (adapter, pop):
+        model.fit(train)
+    assert evaluate(train, val, adapter)["by_k"] == evaluate(train, val, pop)["by_k"]
+    other = replace(train.metadata, train_split_fingerprint="other")
+    adapter.fit(replace(train, metadata=other))
+    monkeypatch.setattr(adapter, "score", lambda *_: pytest.fail("scored before verification"))
+    with pytest.raises(ValueError, match="fingerprint"):
+        evaluate(train, val, adapter)
+
+
+@pytest.mark.parametrize("invalid", ["missing", "broken", "wrong_version"])
+def test_invalid_d04_sidecar_blocks_scoring(data, monkeypatch, invalid):
+    train, val, _ = data
+    adapter = D04Only()
+    adapter.fit(train)
+
+    def save(path):
+        if invalid == "broken":
+            (path / "model_metadata.json").write_text("[]")
+        elif invalid == "wrong_version":
+            meta = ModelArtifactMetadata.from_train("pop", "1", train)
+            replace(meta, contract_version="unknown").save(path / "model_metadata.json")
+
+    monkeypatch.setattr(adapter, "save", save)
+    monkeypatch.setattr(adapter, "score", lambda *_: pytest.fail("scored before verification"))
+    with pytest.raises(ValueError, match="metadata|contract"):
+        evaluate(train, val, adapter)
+
+
+@pytest.mark.parametrize("conflict", ["memory", "registry", "split"])
+def test_runner_rejects_checkpoint_conflicts_before_scoring(data, tmp_path, monkeypatch, conflict):
+    train, val, _ = data
+    saves = []
+
+    class Conflicting(D04Only):
+        def save(self, directory):
+            assert directory.is_dir() and not any(directory.iterdir())
+            saves.append(directory)
+            meta = ModelArtifactMetadata.from_train("pop", "1", train)
+            wrong = replace(meta, data=replace(meta.data, train_split_fingerprint="other"))
+            if conflict == "memory":
+                self.model_metadata = wrong
+            elif conflict == "split":
+                meta = wrong
+            else:
+                meta = replace(meta, model_version="2")
+            meta.save(directory / "model_metadata.json")
+
+        def score(self, user_id, candidate_ids):
+            pytest.fail("scoring an incompatible checkpoint")
+
+    monkeypatch.setitem(runner.MODELS, "pop", (Conflicting, "1"))
+    monkeypatch.setattr(runner, "load_train_bundle", lambda _: train)
+    monkeypatch.setattr(runner, "load_evaluation_bundle", lambda *_: val)
+    monkeypatch.setattr(runner, "read_manifest", lambda _: {})
+    monkeypatch.setattr(
+        runner,
+        "resolve",
+        lambda *_: {
+            "model": {"params": {}},
+            "protocol": {"k": [5]},
+            "novelty_alpha": 1,
+        },
+    )
+    with pytest.raises(ValueError, match="fingerprint"):
+        runner.run(tmp_path, root=tmp_path)
+    assert len(saves) == 1
+
+
+@pytest.mark.parametrize("adapter", [MostPopular, D04Only])
+def test_runner_and_cli(data, tmp_path, monkeypatch, capsys, adapter):
+    monkeypatch.setitem(runner.MODELS, "pop", (adapter, "1"))
     train, val, test = data
 
     def bind(bundle):

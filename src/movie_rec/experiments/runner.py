@@ -6,7 +6,7 @@ from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
-from movie_rec.contracts import require_bundle_metadata
+from movie_rec.contracts import ModelArtifactMetadata, require_bundle_metadata
 from movie_rec.data.prepare import read_protocol
 from movie_rec.data.prepared_io import (
     canonical_hash,
@@ -18,7 +18,7 @@ from movie_rec.evaluation.evaluator import _evaluate
 from movie_rec.experiments.artifacts import digest, environment, finish, inventory, read, write
 from movie_rec.models.pop import MostPopular
 
-MODELS = {"pop": MostPopular}
+MODELS = {"pop": (MostPopular, MostPopular.model_version)}
 
 
 def resolve(train, model_id, manifest):
@@ -65,7 +65,7 @@ def resolve(train, model_id, manifest):
     return {
         "data": asdict(meta),
         "model": model,
-        "version": MODELS[model_id].model_version,
+        "version": MODELS[model_id][1],
         "protocol": protocol,
         "novelty_alpha": benchmark["novelty_alpha"],
         "seed": model["params"].get("seed"),
@@ -136,9 +136,15 @@ def run(data: Path, model_id="pop", *, root=Path("artifacts"), frozen: Path | No
     config = resolve(train, model_id, read_manifest(data))
     env = environment()
     partition = "test" if frozen is not None else "validation"
-    adapter = MODELS[model_id]
+    adapter, version = MODELS[model_id]
     if frozen is not None:
         verify_frozen(frozen, config, env)
+        ModelArtifactMetadata.load_for_train(
+            frozen / "checkpoint" / "model_metadata.json",
+            train,
+            model_id=model_id,
+            model_version=version,
+        )
         model = adapter.load(frozen / "checkpoint", train)
         fit_seconds = None
     else:
@@ -155,13 +161,19 @@ def run(data: Path, model_id="pop", *, root=Path("artifacts"), frozen: Path | No
     directory.mkdir(parents=True, exist_ok=False)
     (directory / "logs").mkdir()
     write(directory / "config.json", config)
-    model.save(directory / "checkpoint")
+    checkpoint = directory / "checkpoint"
+    checkpoint.mkdir(exist_ok=False)
+    model.save(checkpoint)
+    metadata = ModelArtifactMetadata.load_for_train(
+        checkpoint / "model_metadata.json", train, model_id=model_id, model_version=version
+    )
     evaluation = load_evaluation_bundle(data, partition)
     start = perf_counter()
     report = _evaluate(
         train,
         evaluation,
         model,
+        checkpoint_metadata=metadata,
         ks=tuple(config["protocol"]["k"]),
         novelty_alpha=config["novelty_alpha"],
     )
