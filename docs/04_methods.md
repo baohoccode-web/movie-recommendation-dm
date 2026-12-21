@@ -35,4 +35,4 @@ Với X là positive CSR, d_u = số positive của user u, c_uv = số phim c�
 Thiết kế duyệt sơ bộ dùng CPU sparse CSR theo block 256, co-count int32, tính/chọn trọng số và cộng score float64, lưu similarity float32. K=50, lambda=10, minimum support=1 là default pilot. Chi tiết toán, provenance M03-A, audit M03-A.1, test và checkpoint ở [usercf.md](methods/usercf.md). Adapter đã qua kiểm chứng M07-B/C/D; đăng ký runtime chờ E01 được chấp nhận.
 
 ## Mỗi model cần một note
-Tạo docs/methods/<id>.md với paper, công thức, pseudocode, tradeoff, reference implementation/version/license, tests, grid, kết quả pilot và quyết định. Không copy code vô danh.
+Tạo docs/methods/<id>.md với paper, công thức, pseudocode, tradeoff, tests, grid đã thống nhất, quyết định, hạn chế và hướng dẫn tái lập. Ghi reference implementation/version/license nếu sử dụng và kết quả pilot nếu có thực hiện pilot phù hợp và được ủy quyền. Không copy code vô danh. Theo [các giai đoạn phát triển](08_roles_and_roadmap.md#development-stages-for-remaining-model-adapters) và [quality gates](13_quality.md).
