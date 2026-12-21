@@ -61,7 +61,7 @@ def prepared(tmp_path):
 
 
 @pytest.mark.parametrize(("model_id", "version", "validation_fallback"), [
-    ("pop", "1", 0), ("itemcf", "2", 1), ("usercf", "1", 1),
+    ("pop", "1", 0), ("itemcf", "2", 1), ("content", "1", 0), ("usercf", "1", 1),
 ])
 def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fallback):
     root = tmp_path / "runs"
@@ -70,7 +70,7 @@ def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fal
         "pop", "itemcf", "content", "fpgrowth", "ease", "bpr", "lightgcn", "usercf",
     ]
     assert benchmark["novelty_alpha"] == 1
-    assert set(runner.MODELS) == {"pop", "itemcf", "usercf"}
+    assert set(runner.MODELS) == {"pop", "itemcf", "content", "usercf"}
     adapter, registered_version = runner.MODELS[model_id]
     assert registered_version == version
 
@@ -85,6 +85,10 @@ def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fal
     fitted.fit(train)
     restored = adapter.load(directory / "checkpoint", train)
     assert restored.score(10, (300, 400)) == fitted.score(10, (300, 400))
+    if model_id == "content":
+        assert config["model"]["params"] == {"features": ["genres"]}
+        assert train.popularity[train.mapping.items.encode(400)] == 0
+        assert restored.score(10, (300, 400)) == pytest.approx({300: 1.0, 400: 1.0})
     result = recommend_with_fallback(train, validation, restored, 10, 20)
     assert result.item_ids == (300, 400)
     assert result.fallback_count == validation_fallback

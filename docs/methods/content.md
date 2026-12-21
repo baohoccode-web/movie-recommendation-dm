@@ -1,6 +1,6 @@
-# Content-A/B · Thiết kế và triển khai Content-based Filtering (M02)
+# Content-A/B/C · Content-based Filtering (M02)
 
-**Owner** TV1 · **Model ID** `content` · **Trạng thái** Content-B hoàn thành, 21/12/2026.
+**Owner** TV1 · **Model ID** `content` · **Trạng thái** Content-C hoàn thành, 21/12/2026.
 Content-A được TV1 duyệt tại `b97dcb51c8e44e9c202698f7bb8dfd5ff1094402`.
 
 ## Tổng quan và cơ sở học thuật
@@ -195,14 +195,14 @@ hỗ trợ. Tạo zero-positive item 205 bằng rating thấp của user khác.
 
 - Content-B đã triển khai adapter và unit tests theo bảng trên bằng fixture
   synthetic tạo qua D04. Content-C tái sử dụng prepared bundle local tương thích.
-- Content-C đăng ký `content: (ContentBased, ContentBased.model_version)` vào
+- Content-C đã đăng ký `content: (ContentBased, ContentBased.model_version)` vào
   `MODELS` của `src/movie_rec/experiments/runner.py`. Benchmark JSON đã có
   `content`; CLI lấy lựa chọn model từ registry. Cập nhật kiểm tra registry và
   thêm case synthetic validation theo `tests/integration/test_e01_adapters.py`.
   Fixture E01 hiện có toàn genre Action, user 10 ứng viên (300,400), cả hai
   cosine 1 và 400 zero-positive. Thứ tự (300,400), fallback 0, với relevant
   `{300}` thì Precision@K=1/K, Recall@K=NDCG@K=1 cho K=5/10/20.
-- Sau tích hợp và được phép chạy validation trên dữ liệu đã chuẩn bị, dùng
+- Để tái lập preliminary validation trên dữ liệu đã chuẩn bị, dùng
   lệnh `uv run --locked --extra pipeline python -m movie_rec.evaluation data/processed/ml1m/warm_topk_v1 --model content`.
   E01 quản lý shared candidate/cohort và metrics (NDCG@10 chính, Precision,
   Recall, coverage, novelty D015, diagnostics) cùng run artifact và checkpoint.
@@ -248,10 +248,151 @@ và round-trip checkpoint với metadata tương thích. Môi trường local Py
 
 Kết quả 12 tests pass (7 Content, 5 ranking), Ruff pass. Cache pytest được đặt
 trong artifacts để tránh cảnh báo quyền ghi cache mặc định trên Windows.
-Các test này chỉ dùng dữ liệu giả lập. Content-C còn đăng ký E01, integration
-test runner và smoke MovieLens 1M khi được phép.
+Các test này chỉ dùng dữ liệu giả lập.
 
-AI hỗ trợ nghiên cứu Content-A và triển khai, kiểm tra toán cùng fixture ở
-Content-B. TV1 đã phê duyệt thiết kế Content-A. Test tự động có kết quả như trên,
-human review của code và evidence Content-B còn chờ TV1. Chưa chạy benchmark
-hay đọc nhãn validation/test thực tế.
+## Kết quả Content-C
+
+### Tích hợp E01
+
+Runtime registry hỗ trợ `content` v1 bên cạnh `pop`, `itemcf` và `usercf`.
+`tests/integration/test_e01_adapters.py` kiểm chứng cả bốn adapter với prepared
+fixture tổng hợp, gồm validation, candidate filtering (cả rating thấp),
+checkpoint round-trip, fallback/metrics và frozen test tổng hợp. Content
+score cả candidate zero-positive, cosine 1 với genre khớp hoàn toàn, và
+fallback count 0 ở cả validation lẫn synthetic test.
+
+| Kiểm tra | Kết quả |
+|---|---|
+| Content unit tests | 7/7 pass |
+| Ranking unit tests | 5/5 pass |
+| E01 adapter integration | 4/4 pass |
+| E01 evaluator integration | 33/33 pass |
+| Ruff trên các file Python liên quan | Pass |
+
+Lượt pytest đầu có 46 pass, 3 lỗi frozen adapter do giới hạn đường dẫn dài
+trên Windows (ItemCF, Content, UserCF). Chạy lại nhóm 4 adapter với basetemp
+ngắn `artifacts/c3` cho 4 pass. Tổng cộng 49 test khác nhau đã đạt.
+
+### Smoke MovieLens 1M
+
+Dùng prepared bundle `warm_topk_v1`, fingerprint
+`515f4540dd4f562784b410c8423befa2b8d0a2565d3a4790b35db1795a30cf9c`, train
+split `9c660c3df74e284309999cbcfe3627bf32d7b472a9b612f28bd433a4cc190c3f`.
+Kích thước `item_genres=(3662, 18)`, `user_genre_profiles=(5400, 18)`.
+Có 193 item zero-positive, 0 item zero-genre, 4 user profile zero. Bốn user
+này trả mapping rỗng khi score trực tiếp và đều ngoài eligible validation cohort.
+
+Chọn ba user eligible có positive train count nhỏ nhất, trung vị theo thứ tự
+và lớn nhất. Kết quả Top-20 trên candidate pool của validation:
+
+| Positive train | Candidates | Supported | Cosine 0 | Top-20 | Fallback |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 3658 | 3658 | 2507 | 20 | 0 |
+| 103 | 3533 | 3533 | 148 | 20 | 0 |
+| 1209 | 2255 | 2255 | 0 | 20 | 0 |
+
+Cả ba pool chứa 193 phim zero-positive. Tất cả score hữu hạn trong [0,1],
+Top-20 đúng candidates, duy nhất, loại mọi prior ratings và trùng hoàn toàn
+score/ranking sau save/load. Fit 0.002608 s, checkpoint 374650 bytes (~366 KiB),
+tổng thời gian recommend ba user 0.049858 s (~16.6 ms/user). Smoke evidence
+local tại `artifacts/content-c-smoke/20261221T165709Z-011efe52/summary.json`.
+
+### Preliminary validation (21/12/2026)
+
+Một lượt chạy E01 primary trên CPU với `features=["genres"]`, train-only fit.
+Dưới đây là macro averages từ `metrics.json`, làm tròn 6 chữ số thập phân.
+
+| K | Precision | Recall | NDCG | Novelty (bit) | Catalog coverage trước/sau fallback |
+|---:|---:|---:|---:|---:|---:|
+| 5 | 0.011789 | 0.002430 | 0.013075 | 13.377985 | 0.078646 |
+| 10 | 0.010772 | 0.006066 | 0.012741 | 13.600307 | 0.133534 |
+| 20 | 0.011687 | 0.010191 | 0.014284 | 13.458876 | 0.204806 |
+
+Ở cả ba K, evaluated/eligible users = 492/492, supported candidates =
+1,680,231/1,680,231, unsupported candidates = 0, candidate score coverage = 1.0,
+users with fallback = 0, fallback rate = 0, fallback recommendations = 0.
+Số model recommendations lần lượt 2460, 4920, 9840. Distinct recommended items
+lần lượt 288, 489, 750 trên catalog 3662. Fit 0.003878 s, recommendation toàn
+cohort 10.086772 s, tổng evaluation 11.208204 s, checkpoint 374650 bytes.
+Chi phí như trên đáp ứng phạm vi MovieLens 1M.
+
+Artifact E01 local `artifacts/ml1m/warm_topk_v1/content/20261221T165727Z-932d651ef61b/`
+chứa `config.json`, `metrics.json`, `per_user.parquet`, `checkpoint/`,
+`logs/timing.json` và `manifest.json`. Môi trường Windows 11, Intel64 Family 6
+Model 186 Stepping 2, Python 3.12.16, NumPy 2.5.5, SciPy 1.18.1, pandas 3.1.2,
+PyArrow 26.0.1. Code lúc chạy gồm commit Content-B
+`6f6c25d179304b277ff8246b64b11046cd405d87` với thay đổi registry Content-C,
+source hash `ae3a8de89ea01cd89f1993f3fa4b71a5d2f820222d8d23259df1a6b07ae2f883`.
+Manifest lưu đầy đủ provenance và lock hash. Run được giữ ở trạng thái
+preliminary validation, chưa freeze. Không dùng kết quả để điều chỉnh thuật
+toán hoặc cấu hình. Official X01 và real test chưa chạy.
+
+**Hạn chế quan sát được.** NDCG@10 khoảng 0.012741 và Recall@10 khoảng 0.006066,
+chất lượng ranking còn thấp trên cohort này. Với user có một positive trong
+smoke, 2507/3658 ứng viên đồng điểm 0; biểu diễn genre ít chiều dẫn tới nhiều
+tie mà raw ID quyết định thứ tự. Catalog coverage @10 là 13.35% dù candidate
+score coverage 100%. Primary validation chỉ gồm 492/1134 user có event trong
+partition, cần giữ giới hạn warm cohort khi diễn giải. Đây là evidence ban
+đầu cho phân tích ở các giai đoạn sau.
+
+### Tái lập Content-C
+
+Từ repo root, dùng môi trường hiện có và prepared bundle tương thích. Chọn
+thư mục basetemp ngắn, riêng cho lượt test trên Windows.
+
+```powershell
+.venv/Scripts/python.exe -m pytest tests/unit/test_content.py tests/unit/test_ranking.py tests/integration/test_e01_adapters.py tests/integration/test_evaluator.py --basetemp artifacts/c3 -o cache_dir=artifacts/content-c-pytest-cache
+.venv/Scripts/ruff.exe check src/movie_rec/models/content.py src/movie_rec/experiments/runner.py tests/unit/test_content.py tests/integration/test_e01_adapters.py
+git diff --check
+# Only run validation when authorized for a new run.
+.venv/Scripts/python.exe -m movie_rec.evaluation data/processed/ml1m/warm_topk_v1 --model content
+```
+
+Smoke tái lập bằng đoạn Python sau, chỉ đọc train và validation của primary.
+Thời gian đo fit, checkpoint và một lượt recommend ba user, sau đó kiểm tra
+round-trip trên cùng candidates.
+
+```python
+from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
+import numpy as np
+from movie_rec.data.prepared_io import load_train_bundle, load_evaluation_bundle
+from movie_rec.evaluation.recommendation import recommend_with_fallback
+from movie_rec.experiments.artifacts import read
+from movie_rec.models.content import ContentBased
+
+path = Path("data/processed/ml1m/warm_topk_v1")
+train = load_train_bundle(path)
+validation = load_evaluation_bundle(path, "validation")
+print(train.item_genres.shape, train.user_genre_profiles.shape)
+model = ContentBased(**read(Path("configs/models/content.json"))["params"])
+start = perf_counter()
+model.fit(train)
+print("fit_seconds", perf_counter() - start)
+checkpoint = Path("artifacts/content-c-smoke") / uuid4().hex[:8] / "checkpoint"
+model.save(checkpoint)
+print("checkpoint_bytes", sum(p.stat().st_size for p in checkpoint.iterdir()))
+restored = ContentBased.load(checkpoint, train)
+eligible = validation.eligible_users
+counts = train.activity["user_positive_count"]
+ordered = eligible[np.argsort(counts[eligible], kind="stable")]
+users = train.mapping.users.decode(ordered[[0, len(ordered) // 2, -1]]).tolist()
+start = perf_counter()
+results = [recommend_with_fallback(train, validation, model, u, 20) for u in users]
+print("recommendation_seconds", perf_counter() - start)
+for user, result in zip(users, results, strict=True):
+    candidates = validation.candidate_ids(user)
+    scores = model.score(user, candidates)
+    assert scores == restored.score(user, candidates)
+    assert all(np.isfinite(s) and 0 <= s <= 1 for s in scores.values())
+    assert set(scores) <= set(candidates)
+    assert not set(result.item_ids) & set(validation.prior_observed_ids(user))
+    assert result == recommend_with_fallback(train, validation, restored, user, 20)
+    print(result.candidate_count, result.supported_candidate_count, result.fallback_count)
+```
+
+AI hỗ trợ nghiên cứu Content-A, triển khai và test Content-B, đăng ký adapter,
+kiểm chứng synthetic/real smoke và ghi evidence Content-C. TV1 đã phê duyệt
+thiết kế Content-A. Human review code, số liệu và evidence Content-B/C còn chờ
+TV1 trong giai đoạn bàn giao. Tất cả checkpoint và run artifacts giữ local.
