@@ -4,14 +4,17 @@ Tên Anh: Personalized Top-K Movie Recommendation: A Comparative Data Mining Stu
 
 ## Mục tiêu
 - Khảo sát kiến thức CRISP-DM, data understanding, preprocessing, similarity, pattern mining, recommendation và phân cụm.
-- Đối chiếu sáu phương pháp trên MovieLens 1M, đo quality, coverage, chi phí.
+- Đối chiếu bảy phương pháp với Most Popular trên MovieLens 1M, đo quality, coverage, chi phí (tám model theo quyết định D014).
 - Tự triển khai phần cốt lõi, kiểm chứng bằng fixture/reference implementation, ghi lại sử dụng AI.
 - Demo local bằng Streamlit: lịch sử rating, Top-K, model comparison, giải thích phù hợp với từng phương pháp.
 - Mở rộng 20M sau khi hoàn thành 1M; không gộp ID, không lấy 20M thay benchmark chính.
 
 ## Phạm vi
-Bắt buộc: Most Popular; ItemCF; Content; FP-Growth; BPR-MF; EASE; LightGCN.
-Bổ trợ: clustering để hiểu user profile, không là model thứ tám. Hybrid mới là stretch goal và cần quyết định riêng.
+Phạm vi đã duyệt gồm Most Popular, ItemCF, Content, FP-Growth, BPR-MF, EASE, LightGCN và UserCF. Quyết định D014 bổ sung UserCF vào bảy model ban đầu của D002, giữ nguyên các phương pháp và phân công hiện có. UserCF thuộc M07 (TV1), FP-Growth thuộc M03 (TV2). POP, ItemCF và UserCF đã triển khai (UserCF chờ TV1 merge review), năm adapter còn lại thuộc kế hoạch.
+
+UserCF đối chiếu với ItemCF để khảo sát ảnh hưởng của neighborhood theo user và theo item tới ranking, coverage, novelty và chi phí. Hai phương pháp sử dụng cùng positive train và giao thức đánh giá.
+
+Clustering hỗ trợ phân tích user profile ngoài danh sách recommender. Hybrid là stretch goal và cần quyết định riêng.
 Không làm: dự đoán thời lượng xem, scraping phim, production/cloud service, claims về actual watch time, bắt buộc đạt SOTA.
 
 ## Deliverables

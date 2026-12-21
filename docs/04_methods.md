@@ -1,14 +1,15 @@
 # Method plan (đã chốt phạm vi)
-Đây là thiết kế nghiên cứu, chưa có implementation hay kết quả. Tất cả fit trên train; tune val. Model tự tạo score cho candidates, không tự chia dữ liệu hoặc tự tính metric. Common input: positive user-item events >=4 (đề xuất), metadata; extra explicit-rating setting nếu làm ghi riêng và không nhập nhằng.
-| ID | Cơ chế | Hyperparameter đề xuất | Rủi ro |
-|---|---|---|---|
-| pop | đếm positive interactions theo item | none, tie deterministic | non-personalized |
-| itemcf | cosine giữa cột item binary; weighted support tùy variant | neighbors 20/50/100, shrinkage | sparse co-occurrence |
-| content | multi-hot genres và user profile từ liked movies, cosine | normalize, recency optional | ít metadata; cold user |
-| fpgrowth | user basket từ unique liked movies, rules A -> item | min_support 0.01/0.02/0.05 (pilot), confidence, max_len 2/3 | rule explosion, no match |
-| bpr | p_u dot q_i; pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit |
-| ease | closed-form item relation regularized | lambda 100/500/1000 (pilot) | O(I²) RAM, solve O(I³) |
-| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity |
+Phạm vi D014 gồm tám model. POP, ItemCF và UserCF đã triển khai (UserCF chờ TV1 merge review), các model khác còn trong kế hoạch. Tất cả fit trên train và tune trên validation. Model tự tạo score cho candidates, không tự chia dữ liệu hoặc tự tính metric. Common input gồm positive user-item events >=4 và metadata. Nếu thực hiện extra explicit-rating setting, ghi riêng.
+| ID | Cơ chế | Hyperparameter đề xuất | Rủi ro | Trạng thái adapter |
+|---|---|---|---|---|
+| pop | đếm positive interactions theo item | none, tie deterministic | non-personalized | Đã triển khai |
+| itemcf | cosine giữa cột item binary, weighted support tùy variant | neighbors 20/50/100, shrinkage | sparse co-occurrence | Đã triển khai |
+| content | multi-hot genres và user profile từ liked movies, cosine | normalize, recency optional | ít metadata, cold user | Kế hoạch |
+| fpgrowth | user basket từ unique liked movies, rules A -> item | min_support 0.01/0.02/0.05 (pilot), confidence, max_len 2/3 | rule explosion, no match | Kế hoạch |
+| bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit | Kế hoạch |
+| ease | closed-form item relation regularized | lambda 100/500/1000 (pilot) | O(I²) RAM, solve O(I³) | Kế hoạch |
+| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity | Kế hoạch |
+| usercf | cosine giữa hàng user binary, co-positive shrinkage, weighted sum | K=50, lambda=10, min support=1, block_size=256 (pilot) | dense user overlap, weak support, popularity bias | M07-E release candidate |
 Không xem dải trên là optimal; pilot xác nhận ngân sách và search grid.
 
 ## Most Popular
@@ -25,5 +26,13 @@ s_ui = p_u^T q_i; loss = -log sigmoid(s_ui-s_uj) + L2. Negative j lấy từ cat
 X binary CSR, G = XᵀX + lambda I; P = inverse(G) (dùng solve phù hợp), B_ij = -P_ij/P_jj cho i != j, B_jj=0. score X_u B. Kiểm thử diagonal và numerical agreement; không tạo 20M dense bất chấp RAM.
 ## LightGCN
 A từ positive train, symmetric degree normalization D^-1/2 A D^-1/2, E^(l+1)=A_norm E^l, final mean E^0..E^L. BPR chung, không self-loops mặc định; isolated nodes/fallback có policy. Sparse matmul, CPU smoke, GPU memory measurement. L=0 là đối chứng MF nếu implementation/loss tương đương.
+## UserCF (M07, TV1)
+
+So sánh neighborhood theo user với neighborhood theo item của ItemCF trên cùng positive train, candidates và metric để đánh giá chất lượng cá nhân hóa, coverage/novelty và chi phí (RQ1, RQ4). Các kết quả nghiên cứu về UserKNN và ItemKNN phụ thuộc dataset và protocol. [Anelli et al. (2022)](https://arxiv.org/abs/2203.01155)
+
+Với X là positive CSR, d_u = số positive của user u, c_uv = số phim cả hai user cùng thích. Tính w_uv = c_uv / sqrt(d_u d_v) × c_uv / (c_uv + lambda) cho hai user khác nhau có c_uv > 0. Giữ tối đa K neighbor theo trọng số giảm dần và raw user ID tăng khi tie, xử lý tie cutoff bằng so sánh chính xác như thiết kế M07. Score phim bằng tổng trọng số của neighbor thích phim đó, omit key khi thiếu bằng chứng để D04 áp dụng fallback chung.
+
+Thiết kế duyệt sơ bộ dùng CPU sparse CSR theo block 256, co-count int32, tính/chọn trọng số và cộng score float64, lưu similarity float32. K=50, lambda=10, minimum support=1 là default pilot. Chi tiết toán, provenance M03-A, audit M03-A.1, test và checkpoint ở [usercf.md](methods/usercf.md). Adapter đã qua kiểm chứng M07-B/C/D; đăng ký runtime chờ E01 được chấp nhận.
+
 ## Mỗi model cần một note
 Tạo docs/methods/<id>.md với paper, công thức, pseudocode, tradeoff, reference implementation/version/license, tests, grid, kết quả pilot và quyết định. Không copy code vô danh.
