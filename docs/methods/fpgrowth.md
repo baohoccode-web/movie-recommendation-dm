@@ -1,13 +1,14 @@
 # M03 · FP-Growth và luật kết hợp cho gợi ý phim Top-K
 
-**M03-C.1 · Đã sửa bốn phát hiện và kiểm chứng lại adapter v2** · `feat/m03-fpgrowth` ·
+**M03-D đợt 1 · Đo tài nguyên và độ tin cậy của adapter v2** · `feat/m03-fpgrowth` ·
 model ID `fpgrowth` · mốc đối chiếu `44268b8`.
 
 Mục tiêu là đo xem các phim thường được cùng một người đánh giá tích cực
 có giúp xếp hạng phim chưa đánh giá hay không. Cần tách đóng góp của luật
 khỏi phần danh sách do Most Popular bổ sung. Mục 1–13 ghi lại thiết kế và
 review trước khi code. Mục 14 ghi kết quả M03-B. Mục 15–16 ghi kết quả
-M03-C và thay đổi checkpoint v2. Chưa chạy validation.
+M03-C và thay đổi checkpoint v2. Mục 17 ghi benchmark kỹ thuật trên train.
+Chưa chạy validation.
 
 ## 1. Phạm vi và nguồn quyết định
 
@@ -707,3 +708,179 @@ trong từng protocol. Chưa đánh giá NDCG, Coverage hoặc hiệu năng.
 - AI hỗ trợ rà soát, sửa và chạy kiểm tra. Reviewer con người chưa xác nhận.
   Phạm vi C.1 không thay đổi D04, E01 hoặc model của TV1. Tích hợp runner,
   NoRuleRate, đo tài nguyên và chọn cấu hình trên validation thuộc M03-D.
+
+## 17. M03-D · Phạm vi đã chốt với TV2
+
+Mốc local trước đợt 1 gồm `4d62cfd` (adapter v2 và config), `ae514e3`
+(test) và `4dac48e` (thiết kế và kiểm chứng A–C.1). Kết quả trước D
+là 431 test, trong đó có 80 test M03. Các quyết định dưới đây thuộc
+phạm vi làm việc của TV2. Chưa có phê duyệt thay mặt thành viên khác.
+
+| ID | Quyết định | Giai đoạn |
+|---|---|---|
+| D-01 | CPU, ML-1M primary, s = 0.05, c = 0.30, L = 2, checkpoint v2 | D.1 |
+| D-02 | Tiến trình mới, một lần làm nóng, năm lần fit/save và năm lần load pilot | D.2 |
+| D-03 | Một worker, giới hạn 70% RAM khả dụng, dự phòng 2 GiB, 900 giây mỗi worker | D.2–4 |
+| D-04 | Sáu cấu hình train-only, L = 2 rồi 3, với từng L giảm s từ 0.05 qua 0.02 xuống 0.01 | D.4 |
+| D-05 | Kiểm tra ghi dở, ghi đồng thời, reload, refit và tính tái lập | D.3 |
+| D-06 | Dự kiến đăng ký adapter v2 trong E01, thay đổi tối thiểu và review chung | Đợt 2 |
+| D-07 | NoRuleRate riêng từ RecommendationResult, không chấm lại | Đợt 2 |
+| D-08 | Validation một cấu hình pilot, không freeze, không chạy test ML-1M | Đợt 3 |
+| D-09 | Giữ lưới 12 ô cho X01, tính pilot vào ngân sách nếu dùng để chọn cấu hình | X01 cùng nhóm |
+| D-10 | Chỉ đánh giá giới hạn ML-20M, không tải hay huấn luyện | D.4 |
+
+### Đợt 1 · Cách tái lập
+
+Chạy từ thư mục gốc với môi trường locked, có extras eda và pipeline.
+Dùng tên output mới mỗi lần. [Script M03](../../scripts/benchmark_fpgrowth_train.py)
+dùng psutil đã có trong môi trường, đọc lại các hàm đo thời gian, working
+set, chọn mẫu và latency của [M07](../../scripts/benchmark_usercf_train.py).
+Không sửa script TV1, registry hay evaluator.
+
+```powershell
+.venv/Scripts/python.exe -B scripts/benchmark_fpgrowth_train.py data/processed/ml1m/warm_topk_v1 --output artifacts/m03/performance/replay.json
+```
+
+- Sao chép riêng manifest và tám file TRAIN_FILES vào thư mục tạm.
+  Kiểm tra danh sách file, protocol và loader D03. Không cung cấp partition
+  held-out cho worker. Xóa bản sao và checkpoint tạm khi kết thúc bình thường.
+- Đếm trước bằng bitset như mục 15 cho cả sáu cấu hình. Sau mỗi fit, đối chiếu
+  số luật với kết quả độc lập. Hash SHA-256 từng dòng luật theo thứ tự chuẩn
+  dưới dạng số nguyên 64 bit little endian. Với bốn user mỗi nhóm warm,
+  hash thêm mapping điểm đã sắp theo ID, phần model và phần fallback Top-20.
+  So lại sau load, các lần fit cùng cấu hình và hai lần refit trên một instance.
+  Đối chiếu số lượng cho sáu ô không thay thế phép so từng khóa ở mục 15.
+- Mỗi lần fit/save và mỗi lần load chạy trong tiến trình riêng với các biến
+  luồng BLAS/OpenMP đặt 1. Đo load train riêng. Đo wall time, CPU time, RSS
+  trước/sau và đỉnh theo pha bằng helper M07 với khoảng lấy mẫu yêu cầu 2 ms.
+  cProfile chạy riêng trên pilot. Không cộng các thời gian tích lũy lồng nhau.
+- Worker dùng giới hạn nhỏ hơn giữa 70% RAM khả dụng ban đầu và RAM khả dụng
+  trừ 2 GiB. Giám sát cây tiến trình khoảng 25 ms mỗi lượt, tính cả launcher
+  Windows và tiến trình con. Tổng các đỉnh riêng là ước lượng bảo thủ, khác
+  với RSS của một pha. Dừng nếu chạm giới hạn, còn dưới 2 GiB hay quá 900 s.
+  Đây là giám sát theo mẫu, không đảm bảo ngăn mọi đỉnh ngắn giữa hai lượt.
+  Worker lỗi làm dừng chuỗi. Giữ bằng chứng đã hoàn thành và bước bị lỗi.
+- Dùng seed 42, mỗi nhóm 1–26, 27–110 và trên 110 positive lấy 48 user.
+  Đo score trên 100, 1000 và toàn bộ phim chưa đánh giá. Dùng partition tổng
+  hợp với observed train, nhãn rỗng, chỉ gọi wrapper D04 để đo K = 5, 20, 100.
+  Mỗi truy vấn warm chạy năm lần sau tám lần làm nóng wrapper. Bốn user
+  rỗng chỉ đo score trực tiếp 30 lần mỗi kích thước và kiểm tra wrapper từ chối.
+  K = 100 phục vụ đo tải, không thay đổi K của benchmark ranking.
+- Lượt đầu bị dừng chủ động vì tiến trình cha trên Windows chỉ báo khoảng
+  4 MiB. Đã tái hiện bằng ca cấp phát 24 MiB, sửa để đo cây tiến trình và
+  chạy lại từ đầu. Không sử dụng số liệu của lượt đầu để nghiệm thu.
+
+### D.3 · Tình huống checkpoint
+
+Hai tiến trình spawn đồng bộ ở barrier và ghi vào cùng đích với hai cấu hình
+khác nhau. Yêu cầu đúng một lần thành công, lần còn lại nhận FileExistsError
+và load ra đúng model thắng. Ba ca giả lập lỗi ghi ở NPZ, JSON và sidecar
+phải khiến load thất bại. Kiểm tra thêm file bị cắt, kể cả NPZ đã tính lại
+checksum, đường dẫn Unicode có khoảng trắng và bảo toàn file không liên quan.
+
+Giữ cách tạo file độc quyền và ghi sidecar cuối của v2. Thư mục có thể lộ ra
+trước khi đầy đủ, vì vậy chỉ chấp nhận sau khi loader kiểm tra thành công.
+Nếu ghi lỗi, tạo thư mục mới để thử lại. Không cam kết giao dịch nguyên tử
+cho cả thư mục hoặc độ bền khi mất điện.
+
+### Kết quả pilot mặc định
+
+Chạy Windows 11, Intel64 Family 6 Model 158, 8 CPU logic, RAM 15.87 GiB,
+Python 3.12.10, NumPy 2.5.5, SciPy 1.18.1, pandas 3.1.2 và psutil 7.2.2.
+Máy có hoạt động nền. Kết quả có tính mô tả trên máy này. Báo cáo JSON
+local ở `artifacts/m03/performance/run2.json`, không đưa artifact vào Git.
+SHA-256 của script khi đo là
+`662762dbe9c9063cceed148228027f421700da5c4469a221c4fa42a741f7870e`.
+Fingerprint input trùng primary ở mục 16.
+
+| Pha (5 lần) | Trung vị (s) | Trung bình (s) | Độ lệch chuẩn mẫu (s) | Min–max (s) |
+|---|---:|---:|---:|---:|
+| Fit | 9.7444 | 9.8377 | 0.1705 | 9.6982–10.0727 |
+| Save | 0.0211 | 0.0402 | 0.0429 | 0.0201–0.1169 |
+| Load v2 | 0.2199 | 0.2271 | 0.0166 | 0.2113–0.2499 |
+
+Hai lần refit mất 9.938 và 10.622 s. Hash luật pilot
+`ce3fc111fde9ae46951a9843c48a4e84c4295188bfdc4962a2eebdc6bb501b88`
+và hash điểm/Top-20
+`f9e590b5baf6c05027ef4acfa52458ee7fda13d9116f2138ecc98a0d84ac850e`
+khớp qua các lần lặp và nạp lại. Lượt đầu có 348110 byte NPZ, 288 byte
+JSON tham số và 801 byte sidecar. Thời gian save có một lần cao hơn rõ
+rệt nên dùng trung vị để mô tả trường hợp điển hình.
+
+Lượt cProfile riêng mất 19.17 s cho fit, trong đó mine tích lũy 17.96 s.
+Thời gian tự thân của hàm dựng cây là 8.15 s, duyệt đường cha là 3.90 s.
+Nếu cần tối ưu, nên kiểm tra chi phí dựng cây ở tầng cuối, nơi chỉ cần
+count của các phần mở rộng. Chưa thay đổi thuật toán dựa trên số đo này.
+
+| Nhóm | Score full p50 / p95 (ms) | D04 Top-20 p50 / p95 (ms) |
+|---|---:|---:|
+| 1–26 | 2.53 / 3.13 | 3.29 / 4.44 |
+| 27–110 | 2.73 / 3.93 | 3.55 / 5.01 |
+| >110 | 2.85 / 3.99 | 3.73 / 5.73 |
+| 0 | 2.30 / 2.68 | Không thuộc warm |
+
+Có 2520 yêu cầu score trực tiếp trên ba kích thước và 2160 yêu cầu D04
+trên ba K. Gộp các K, wrapper có p50/p95/p99 bằng 3.74/7.64/9.04 ms.
+Đây là độ trễ tính danh sách trong tiến trình, chưa bao gồm I/O dịch vụ.
+
+### D.4 · Chi phí theo support và độ dài luật
+
+Mọi dòng dùng c = 0.30. Số bộ ba và luật do oracle bitset xác định trước
+khi fit. Với L = 2 không khai thác bộ ba. Các thời gian là trung vị nếu
+có nhiều lần lặp, RSS là đỉnh lớn nhất trong pha qua các lần chạy. Cột
+CPU chỉ tính pha fit. Kích thước gồm ba file checkpoint, đơn vị MiB.
+
+| s | L | Bộ ba | Luật dự kiến | Lượt fit/load đủ | Fit / CPU (s) | Save / load (s) | RSS fit / load (MiB) | Checkpoint (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.05 | 2 | — | 9931 | 5 | 9.744 / 9.75 | 0.021 / 0.220 | 203.78 / 147.82 | 0.33 |
+| 0.02 | 2 | — | 48276 | 1 | 32.378 / 32.33 | 0.046 / 0.512 | 234.39 / 158.76 | 1.50 |
+| 0.01 | 2 | — | 100758 | 1 | 56.774 / 56.75 | 0.078 / 0.871 | 234.51 / 174.07 | 3.10 |
+| 0.05 | 3 | 23752 | 78801 | 3 | 22.682 / 22.69 | 0.077 / 0.649 | 203.61 / 163.14 | 2.96 |
+| 0.02 | 3 | 654881 | 1685569 | 1 | 243.319 / 243.02 | 1.275 / 11.721 | 354.52 / 536.67 | 63.96 |
+| 0.01 | 3 | 4182877 | 9241256 | 0 | Timeout worker fit | Không đo | Không đo đủ pha | Không có |
+
+Lần chạy thứ hai đã thử đủ sáu cấu hình. Năm cấu hình đầu hoàn thành
+11 lượt fit/save và 11 lượt load, khớp số luật đối chứng và hash tương ứng.
+Worker cuối dừng ở giới hạn 900 s tính từ lúc khởi động tiến trình, gồm
+cả import, đọc dữ liệu và các bước của worker fit. Đỉnh cây tiến trình
+đã quan sát là 633520128 byte (604.17 MiB), dưới hạn mức 7031862476 byte.
+Không có kết quả fit hoàn chỉnh cho ô này. Không dùng 900 s làm thời gian
+fit hay 604.17 MiB làm dự báo bộ nhớ cần để hoàn tất. Báo cáo lưu 22 bản
+ghi cùng trường error và active, script trả mã lỗi có chủ đích khi chạm
+ngân sách. Không tăng timeout, đổi tham số hay gán điểm cho ô đó.
+
+Ở s = 0.02, cho phép L = 3 làm số luật tăng gần 35 lần so với L = 2.
+Đỉnh RSS nạp checkpoint vượt đỉnh fit. Khi nạp, bộ kiểm tra count và các
+mảng NPZ tồn tại cùng chỉ mục đang được dựng. Cần tính ngân sách cho cả
+load nếu dùng checkpoint trong dịch vụ. Chưa tách riêng đóng góp của
+từng cấu trúc vào RSS. Thời gian một lần đo không đại diện phân phối.
+
+### Khả năng mở rộng ML-20M
+
+Theo [quy mô gốc được M07 ghi nhận](usercf.md), trục raw có 138493 user
+và 27278 phim. Nếu dùng đủ hai trục, riêng biểu diễn bitset đặc một bit
+mỗi cặp cần khoảng 450.35 MiB trước chi phí object. Thực tế loader chỉ
+dựng mask cho phim đủ support và số bit phụ thuộc user cuối cùng có phim
+đó. Trong kịch bản mọi rating đều thành positive và dùng chỉ số 32 bit,
+20000263 phần tử CSR cần khoảng 95.37 MiB cho data và indices, chưa tính
+indptr, bản sao model, cây, các đường điều kiện hoặc chỉ mục luật.
+
+Không ngoại suy thời gian theo tỷ lệ số rating. Độ dài basket, số phim
+đạt ngưỡng, giao các tập user và mức chia sẻ tiền tố đều có thể thay đổi.
+Trước X03 cần kiểm tra lại protocol rating nửa sao, khảo sát phân phối
+train thực, đếm cặp và đánh giá chi phí bộ ba trước khi quyết định chạy.
+Không tải hay xử lý ML-20M trong đợt này.
+
+### Kết luận đợt 1 và kiểm tra cuối
+
+Giữ pilot mặc định cho bước tích hợp. Cấu hình s = 0.01, L = 3 chưa được
+chứng minh khả thi trong ngân sách. Trước X01 nên kiểm tra việc bỏ bước
+dựng cây ở tầng cuối bằng đối chứng M03-C, rồi đo lại dưới cùng giới hạn
+nếu TV2 cho phép tối ưu. Không tự loại ô này khỏi lưới. Tăng Confidence
+không giảm công việc khai thác ban đầu vì adapter lọc luật sau mining.
+
+Đã thêm 8 ca reliability và 7 ca [kiểm tra benchmark](../../tests/unit/test_fpgrowth_benchmark.py).
+Toàn repo đạt 446 test trong 21.99 s, Ruff check, kiểm tra format ba file
+Python đợt 1, uv lock --check và uv pip check đều đạt. AI hỗ trợ triển khai
+và đo. Cần reviewer độc lập xác nhận phương pháp và số liệu. Chưa sửa mã
+TV1 hoặc E01, chưa chạy validation, tuning hoặc test ML-1M.
