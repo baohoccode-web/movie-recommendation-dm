@@ -4,7 +4,11 @@ D03 đã được TV1 nghiệm thu tại commit `c851da4c48962ad41e9589e60fdd818
 
 ## 1. Chuẩn bị local trên máy thành viên
 
-Python 3.12, Git và uv. Sau khi đọc điều khoản MovieLens tại [dataset governance](03_datasets.md), chạy từ repo root trên branch được review.
+Python 3.12, Git và uv. Sau khi đọc điều khoản MovieLens tại [dataset governance](03_datasets.md), làm việc từ repo root trên branch của task hiện tại.
+
+Khi phát triển adapter, dùng lại prepared bundle local của protocol cần thiết qua `load_train_bundle` ở §2. Loader kiểm tra manifest và các file train; evaluator đọc partition được phép bằng loader riêng. Nếu bundle đã có và tương thích, không cần chạy lại acquisition, preparation, compatibility CLI hay bộ kiểm thử nghiệm thu D04 cho từng adapter. Nếu thiếu bundle, dùng acquisition khi cần và chạy preparation cho protocol cần thiết; nếu loader báo lỗi tương thích hoặc integrity, xử lý nguyên nhân và bảo toàn artifacts theo [D03 pipeline](05_data_pipeline.md).
+
+Bộ lệnh đầy đủ dưới đây phục vụ thiết lập mới và tái lập nghiệm thu D04; áp dụng các kiểm tra phù hợp với task theo [quality gates](13_quality.md).
 
 ```bash
 uv sync --locked --group dev --extra eda --extra pipeline
