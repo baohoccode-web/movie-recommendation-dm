@@ -2,6 +2,8 @@
   "id": "itemcf",
   "status": "proposed_pilot_defaults",
   "params": {
-    "neighbors": 50
+    "neighborhood_size": 50,
+    "shrinkage": 10,
+    "block_size": 256
   }
 }

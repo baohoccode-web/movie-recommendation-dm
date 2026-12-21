@@ -10,6 +10,7 @@
     "fpgrowth",
     "ease",
     "bpr",
-    "lightgcn"
+    "lightgcn",
+    "usercf"
   ]
 }
