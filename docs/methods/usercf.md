@@ -1765,7 +1765,7 @@ ML-20M fitting requires a separate scalability assessment.
 - [x] Generated data, checkpoints and per-run evidence excluded from release.
 - [ ] Clean-checkout locked replay and published-head Linux CI (see PR evidence).
 - [ ] Bidirectional checkpoint exchange (separate platform requirement).
-- [ ] Accepted E01 registration and full runner integration before X01.
+- [x] E01 registration and full synthetic runner integration (see [E01 integration](e01.md)).
 - [ ] Independent TV1 review and merge authorization.
 
 AI assisted with the release review, contract-test separation, documentation

@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái** — D01–D04 đã được TV1 phê duyệt kỹ thuật, D05 Data Foundation đã merge qua PR #1. Adapter M01 Most Popular và M02 ItemCF đã merge qua PR #2 và #4. Phạm vi benchmark tám model được TV1 duyệt tại M07-A.2 (D014). Hiện có 3/8 adapter đã triển khai (UserCF chờ TV1 merge review), E01 evaluator chưa merge và benchmark ranking chính thức chưa hoàn thành. Xem [Decision log](docs/12_decisions.md).
+**Trạng thái** — D01–D04 đã được TV1 phê duyệt kỹ thuật, D05 Data Foundation đã merge qua PR #1. Adapter M01 Most Popular, M02 ItemCF và M07 UserCF đã merge qua PR #2, #4 và #5. Phạm vi benchmark tám model được TV1 duyệt tại M07-A.2 (D014). E01 tích hợp 3/8 adapter đã triển khai; benchmark ranking chính thức chưa hoàn thành. Xem [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh bảy phương pháp với Most Popular dưới cùng giao thức, trong đó UserCF và ItemCF đối chiếu hai cách khai thác neighborhood trên positive train.
@@ -15,9 +15,9 @@ Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên l
 | ease | M04 | EASE | TV2 | Kế hoạch |
 | bpr | M05 | BPR-MF | TV3 | Kế hoạch |
 | lightgcn | M06 | LightGCN | TV3 | Kế hoạch |
-| usercf | M07 | User-based CF | TV1 | M07-E release candidate |
+| usercf | M07 | User-based CF | TV1 | Đã triển khai |
 
-Danh sách trong `configs/experiments/ml1m_benchmark.json` là phạm vi benchmark dự kiến. Adapter UserCF đã được kiểm chứng trên D04, chờ đăng ký thực thi sau khi E01 được chấp nhận. [Thiết kế UserCF](docs/methods/usercf.md)
+Danh sách trong `configs/experiments/ml1m_benchmark.json` là phạm vi benchmark dự kiến. [E01](docs/methods/e01.md) đăng ký thực thi POP, ItemCF và UserCF trên D04. [Thiết kế UserCF](docs/methods/usercf.md)
 
 ## Bắt đầu
 Python 3.12, Git, uv (khuyến nghị). Cài nền tảng và chạy kiểm thử contract:

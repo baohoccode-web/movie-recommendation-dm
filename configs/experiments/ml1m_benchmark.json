@@ -2,6 +2,7 @@
   "status": "planned",
   "dataset": "ml1m",
   "protocol": "warm_topk_v1",
+  "novelty_alpha": 1.0,
   "models": [
     "pop",
     "itemcf",

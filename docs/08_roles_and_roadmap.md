@@ -33,7 +33,7 @@ Chưa biết tên/thời hạn thật; TV1/TV2/TV3 là placeholders. PM là vai 
 
 ## Milestones (relative, không giả định deadline)
 
-D014 (TV1, M07-A.2) bổ sung M07 UserCF vào scope tám model. M03 FP-Growth vẫn thuộc TV2, M02 bao gồm ItemCF và Content, các task M01–M06 giữ nguyên phân công. POP, ItemCF và UserCF đã triển khai; UserCF chờ TV1 merge review. Content, FP-Growth, EASE, BPR-MF và LightGCN còn trong kế hoạch. M07-B/C/D đã kiểm chứng độc lập trên D04. Tích hợp benchmark phụ thuộc E01 được chấp nhận trước X01. Bằng chứng nghiên cứu M03-A và audit M03-A.1 được tiếp nhận làm provenance cho [thiết kế M07](methods/usercf.md).
+D014 (TV1, M07-A.2) bổ sung M07 UserCF vào scope tám model. M03 FP-Growth vẫn thuộc TV2, M02 bao gồm ItemCF và Content, các task M01–M06 giữ nguyên phân công. POP, ItemCF và UserCF đã triển khai và đăng ký vào E01. Content, FP-Growth, EASE, BPR-MF và LightGCN còn trong kế hoạch. M07-B/C/D đã kiểm chứng độc lập trên D04. Xem [các việc E01 còn lại trước X01](methods/e01.md). Bằng chứng nghiên cứu M03-A và audit M03-A.1 được tiếp nhận làm provenance cho [thiết kế M07](methods/usercf.md).
 
 Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
 M0: charter, EDA pilot, lock split + APIs. M1: evaluator+POP complete; then parallel models. M2: all models unit+smoke, validation tuning. M3: freeze/test and analysis. M4: demo/report; 20M only if budget available. Suggested 4–6 weeks if team capacity supports; confirm with course deadline. Cross-review TV1->TV3->TV2->TV1; no self-approval.
