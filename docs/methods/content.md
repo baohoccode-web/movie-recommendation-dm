@@ -1,7 +1,9 @@
-# Content-A/B/C · Content-based Filtering (M02)
+# Content-A/B/C/D · Content-based Filtering (M02)
 
-**Owner** TV1 · **Model ID** `content` · **Trạng thái** Content-C hoàn thành, 21/12/2026.
-Content-A được TV1 duyệt tại `b97dcb51c8e44e9c202698f7bb8dfd5ff1094402`.
+**Owner** TV1 · **Model ID** `content` · **Trạng thái** Content-D release candidate, 22/12/2026.
+TV1 đã duyệt Content-A (`b97dcb51c8e44e9c202698f7bb8dfd5ff1094402`),
+Content-B (`6f6c25d179304b277ff8246b64b11046cd405d87`) và Content-C
+(`ec8b69d099e98ae3d3223e1abfcc201090d3f642`).
 
 ## Tổng quan và cơ sở học thuật
 
@@ -392,7 +394,31 @@ for user, result in zip(users, results, strict=True):
     print(result.candidate_count, result.supported_candidate_count, result.fallback_count)
 ```
 
+## Bàn giao Content-D (22/12/2026)
+
+Review diff từ `origin/main` (`f328a38870f244d2eea5034ccfe88b8f6a378739`)
+xác nhận cosine theo profile positive train đã duyệt, mapping raw ID của D04,
+khai báo zero-positive capability, score 0 hợp lệ, omit cosine không xác định,
+shared fallback và checkpoint tương thích. E01 đăng ký Content v1 cùng ba
+adapter đã merge. Công thức, cấu hình, data contract, protocol và evaluator giữ
+nguyên. Evidence Content-B/C xác nhận round-trip và đúng prior filtering;
+Content-C giữ kết quả preliminary validation ở trạng thái chưa freeze.
+
+Regression trên Windows/Python 3.12.16:
+
+```powershell
+.venv/Scripts/python.exe -m pytest --basetemp artifacts/d4 -o cache_dir=artifacts/content-d-pytest-cache
+.venv/Scripts/ruff.exe check .
+uv lock --check
+git diff --check origin/main
+```
+
+Toàn bộ 359 test đạt trong 69.80 s, Ruff đạt, lockfile hợp lệ (67 packages).
+Synthetic test workflow và các kiểm tra contract/evaluator hiện có đều đạt.
+Content-D tái sử dụng evidence Content-A/B/C và giữ nguyên preliminary metrics,
+không chạy lại validation, benchmark hoặc truy cập nhãn test thực tế.
+
 AI hỗ trợ nghiên cứu Content-A, triển khai và test Content-B, đăng ký adapter,
-kiểm chứng synthetic/real smoke và ghi evidence Content-C. TV1 đã phê duyệt
-thiết kế Content-A. Human review code, số liệu và evidence Content-B/C còn chờ
-TV1 trong giai đoạn bàn giao. Tất cả checkpoint và run artifacts giữ local.
+kiểm chứng smoke và ghi evidence Content-C, cùng review diff và regression
+Content-D. TV1 đã phê duyệt Content-A/B/C. Reviewer độc lập và TV1 xem xét
+merge theo quy trình nhóm sau CI. Tất cả checkpoint và run artifacts giữ local.
