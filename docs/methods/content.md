@@ -1,7 +1,7 @@
-# Content-A · Thiết kế Content-based Filtering (M02)
+# Content-A/B · Thiết kế và triển khai Content-based Filtering (M02)
 
-**Owner** TV1 · **Model ID** `content` · **Trạng thái** Research and Design, 21/12/2026.
-Base `f328a38870f244d2eea5034ccfe88b8f6a378739` (merge PR #6).
+**Owner** TV1 · **Model ID** `content` · **Trạng thái** Content-B hoàn thành, 21/12/2026.
+Content-A được TV1 duyệt tại `b97dcb51c8e44e9c202698f7bb8dfd5ff1094402`.
 
 ## Tổng quan và cơ sở học thuật
 
@@ -85,7 +85,7 @@ có cùng trọng số, đủ cho đối chứng đơn giản và không cần t
 
 ## Adapter, scoring và fallback
 
-Đề xuất `ContentBased` trong `src/movie_rec/models/content.py`, triển khai D04
+Adapter `ContentBased` trong `src/movie_rec/models/content.py` triển khai D04
 `Recommender`. `model_id="content"`, `model_version="1"` và
 `ModelCapabilities(supports_zero_positive_items=True)` vì vector genre cho
 phép score cả phim có 0 positive train nhưng thuộc catalog train.
@@ -144,8 +144,9 @@ learning rate, số neighbor hoặc hyperparameter cần tìm kiếm. K và thre
 lấy từ protocol, không cấu hình riêng cho model. Một cấu hình deterministic
 cho validation khi tới giai đoạn được ủy quyền.
 
-Checkpoint đề xuất trong thư mục artifact mới gồm `content_state.npz` (hai
-ma trận numeric normalized nói trên, theo đúng axes D04) và
+Checkpoint trong thư mục artifact mới hoặc rỗng gồm `content_state.npz` (hai
+ma trận numeric normalized `items`, `profiles` theo đúng axes D04 và cấu hình
+`features=["genres"]`) và
 `model_metadata.json` (model ID/version, contract version và bundle metadata).
 `save` ghi state và sidecar theo convention hiện có. `load(directory, train)`
 gọi `ModelArtifactMetadata.load_for_train` trước khi đọc state, lấy mapping từ
@@ -185,17 +186,15 @@ hỗ trợ. Tạo zero-positive item 205 bằng rating thấp của user khác.
 | B | Dùng `build_train` với fixture nhỏ, kiểm tra profile theo công thức tính tay, rating thấp bị loại khỏi profile, một positive có cosine 1 với phim cùng genre. Kiểm tra dữ liệu D04 không bị thay đổi bởi fit. |
 | B | Đối chiếu cosine với bảng trên (sai số tuyệt đối `1e-7`), score hữu hạn trong [0,1], tie theo raw ID, kể cả khi toàn bộ score bằng 0. Candidate raw ID không liên tiếp, đảo thứ tự input, bỏ ID unknown và không trả key ngoài candidate. |
 | B | Direct score của user có toàn rating thấp, user unknown và candidate list rỗng trả `{}`. Fixture vector genre zero kiểm tra omit score, không NaN; user có positive nhưng profile zero chỉ là tình huống giả lập thiếu genre. |
-| C | Dùng fixture tổng hợp riêng với 3 candidates (101,102,205) có counts (0,2,2). Profile zero của user eligible khiến K=2 trả (102,205), fallback count 2, unsupported count 3. Với profile khác zero nhưng chỉ 101 có genre, K=2 trả (101,102), fallback count 1. Kiểm tra coverage và eligibility của user zero-positive. |
-| C | Save/load thông thường với cùng train bundle cho score, ranking và capability tương đương; metadata từ bundle khác phải bị từ chối theo D04. |
+| B | Dùng fixture tổng hợp riêng với 3 candidates (101,102,205) có counts (0,2,2). Profile zero của user eligible khiến K=2 trả (102,205), fallback count 2, unsupported count 3. Với profile khác zero nhưng chỉ 101 có genre, K=2 trả (101,102), fallback count 1. Kiểm tra coverage và eligibility của user zero-positive. |
+| B | Save/load thông thường với cùng train bundle cho score, ranking và capability tương đương. Metadata từ bundle khác phải bị từ chối theo D04. |
 | C | E01 chạy end-to-end validation trên prepared fixture, dùng shared cohort và all-prior filter loại cả low-rated item. Kiểm tra tie, zero-positive item được score, phim duy nhất và độ dài min(K, số candidates), metrics và fallback counts khớp tính tay. |
 | C | Một smoke run CPU trên prepared ML1M khi được ủy quyền, ghi thời gian fit/scoring và xác nhận chi phí phù hợp kích thước dataset. |
 
 ## Kế hoạch E01 và tái lập
 
-- Content-B triển khai adapter và unit tests theo bảng trên, chạy kiểm tra liên
-  quan bằng môi trường Python 3.12/uv đã khóa (`pipeline`, `dev`). Tái sử dụng
-  synthetic fixtures D04 và prepared bundle local tương thích, tránh chạy lại
-  pipeline chuẩn bị dữ liệu.
+- Content-B đã triển khai adapter và unit tests theo bảng trên bằng fixture
+  synthetic tạo qua D04. Content-C tái sử dụng prepared bundle local tương thích.
 - Content-C đăng ký `content: (ContentBased, ContentBased.model_version)` vào
   `MODELS` của `src/movie_rec/experiments/runner.py`. Benchmark JSON đã có
   `content`; CLI lấy lựa chọn model từ registry. Cập nhật kiểm tra registry và
@@ -228,7 +227,31 @@ hỗ trợ. Tạo zero-positive item 205 bằng rating thấp của user khác.
   catalog thuộc cold-item protocol riêng. Chất lượng và coverage thực tế cần
   được đánh giá trên cùng cohort trước khi kết luận.
 
-Content-A dùng AI hỗ trợ tra cứu tài liệu, đối chiếu D04/E01, đề xuất công thức,
-chính sách score và fixture tính tay. TV1 cần xác nhận thiết kế và đối chiếu
-toán, test cases, evidence khi triển khai. Chưa triển khai adapter, chưa chạy
-training, benchmark, đọc nhãn held-out hoặc ghi kết quả thực nghiệm.
+## Kết quả Content-B
+
+`ContentBased.fit` lấy trực tiếp hai ma trận D04, chuẩn hóa L2 theo hàng trên
+bản sao float64. `score` lọc sentinel unknown và các vector có norm zero,
+tính dot product trên candidate indices rồi decode raw IDs. Các score zero
+hợp lệ vẫn được giữ trong mapping. Wrapper D04 chịu trách nhiệm ranking và
+fallback. Checkpoint dùng NPZ và sidecar D04, khôi phục cùng điểm số và ranking.
+
+Kiểm tra với fixture synthetic trong `tests/unit/test_content.py` xác
+nhận công thức tính tay, multi-hot profile, dữ liệu train được bảo toàn, ID
+alignment, score zero, missing genre, fallback counts/coverage, cấu hình hợp lệ
+và round-trip checkpoint với metadata tương thích. Môi trường local Python
+3.12.16, NumPy 2.5.5, pytest 9.2.0, Ruff 0.17.8.
+
+```powershell
+.venv/Scripts/python.exe -m pytest tests/unit/test_content.py tests/unit/test_ranking.py --basetemp artifacts/content-b-pytest-final -o cache_dir=artifacts/content-b-pytest-cache
+.venv/Scripts/ruff.exe check src/movie_rec/models/content.py tests/unit/test_content.py
+```
+
+Kết quả 12 tests pass (7 Content, 5 ranking), Ruff pass. Cache pytest được đặt
+trong artifacts để tránh cảnh báo quyền ghi cache mặc định trên Windows.
+Các test này chỉ dùng dữ liệu giả lập. Content-C còn đăng ký E01, integration
+test runner và smoke MovieLens 1M khi được phép.
+
+AI hỗ trợ nghiên cứu Content-A và triển khai, kiểm tra toán cùng fixture ở
+Content-B. TV1 đã phê duyệt thiết kế Content-A. Test tự động có kết quả như trên,
+human review của code và evidence Content-B còn chờ TV1. Chưa chạy benchmark
+hay đọc nhãn validation/test thực tế.
