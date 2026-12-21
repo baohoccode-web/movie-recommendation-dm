@@ -19,6 +19,96 @@ TOY = ["ABC", "ABC", "AB", "AC", "BC", "ABD", "ABCD", "AD", "CE", ""]
 IDS = dict(zip("ABCDEF", [101, 205, 308, 407, 509, 612], strict=True))
 
 
+def _competing_writer(model, directory, barrier, results):
+    barrier.wait(timeout=30)
+    try:
+        model.save(directory)
+    except FileExistsError:
+        results.put("refused")
+    else:
+        results.put(model.params["max_len"])
+
+
+def test_concurrent_checkpoint_writers(toy, tmp_path):
+    import multiprocessing
+
+    ctx = multiprocessing.get_context("spawn")
+    barrier = ctx.Barrier(2)
+    results = ctx.Queue()
+    models = [fitted(toy, n) for n in (2, 3)]
+    children = [
+        ctx.Process(target=_competing_writer, args=(model, tmp_path, barrier, results))
+        for model in models
+    ]
+    try:
+        for child in children:
+            child.start()
+        for child in children:
+            child.join(timeout=45)
+            assert child.exitcode == 0
+        outcomes = [results.get(timeout=5) for _ in children]
+        assert outcomes.count("refused") == 1
+        restored = fp.FPGrowth.load(tmp_path, toy)
+        assert restored.params["max_len"] in outcomes
+        assert restored.score(40, [205]) == {205: 0.75 if 3 in outcomes else 5 / 7}
+    finally:
+        for child in children:
+            if child.is_alive():
+                child.terminate()
+                child.join()
+        results.close()
+
+
+@pytest.mark.parametrize("stage", ["npz", "json", "sidecar"])
+def test_failed_save_is_not_published(toy, tmp_path, monkeypatch, stage):
+    from movie_rec.contracts import ModelArtifactMetadata
+
+    def fail(*args, **kwargs):
+        raise OSError("write interrupted")
+
+    model = fitted(toy)
+    with monkeypatch.context() as patch:
+        if stage == "npz":
+            patch.setattr(np, "savez", fail)
+        elif stage == "json":
+            patch.setattr(json, "dump", fail)
+        else:
+            patch.setattr(ModelArtifactMetadata, "save", fail)
+        with pytest.raises(OSError, match="interrupted"):
+            model.save(tmp_path)
+    with pytest.raises(ContractError):
+        fp.FPGrowth.load(tmp_path, toy)
+    with pytest.raises(FileExistsError):
+        model.save(tmp_path)
+    retry = tmp_path / "mô hình mới"
+    model.save(retry)
+    for _ in range(3):
+        assert fp.FPGrowth.load(retry, toy).score(40, [205]) == {205: 0.75}
+
+
+@pytest.mark.parametrize("file", ["rules.npz", "model_metadata.json", "fpgrowth.json"])
+def test_truncated_file(toy, tmp_path, file):
+    fitted(toy).save(tmp_path)
+    path = tmp_path / file
+    path.write_bytes(path.read_bytes()[:12])
+    if file == "rules.npz":
+        cfg = tmp_path / "fpgrowth.json"
+        contents = json.loads(cfg.read_text())
+        contents["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+        cfg.write_text(json.dumps(contents))
+    with pytest.raises(ContractError):
+        fp.FPGrowth.load(tmp_path, toy)
+
+
+def test_preserve_unrelated_file(toy, tmp_path):
+    path = tmp_path / "prior.txt"
+    path.write_text("original")
+    with pytest.raises(FileExistsError):
+        fitted(toy).save(tmp_path)
+    assert list(tmp_path.iterdir()) == [path]
+    assert path.read_text() == "original"
+
+
 def swap_history(train):
     # Exchange C and D between AC and ABD. Both rows stay sorted and all margins match.
     x = train.positive
