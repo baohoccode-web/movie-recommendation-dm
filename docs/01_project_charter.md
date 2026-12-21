@@ -10,7 +10,7 @@ Tên Anh: Personalized Top-K Movie Recommendation: A Comparative Data Mining Stu
 - Mở rộng 20M sau khi hoàn thành 1M; không gộp ID, không lấy 20M thay benchmark chính.
 
 ## Phạm vi
-Phạm vi đã duyệt gồm Most Popular, ItemCF, Content, FP-Growth, BPR-MF, EASE, LightGCN và UserCF. Quyết định D014 bổ sung UserCF vào bảy model ban đầu của D002, giữ nguyên các phương pháp và phân công hiện có. UserCF thuộc M07 (TV1), FP-Growth thuộc M03 (TV2). POP, ItemCF và UserCF đã triển khai (UserCF chờ TV1 merge review), năm adapter còn lại thuộc kế hoạch.
+Phạm vi đã duyệt gồm Most Popular, ItemCF, Content, FP-Growth, BPR-MF, EASE, LightGCN và UserCF. Quyết định D014 bổ sung UserCF vào bảy model ban đầu của D002, giữ nguyên các phương pháp và phân công hiện có. UserCF thuộc M07 (TV1), FP-Growth thuộc M03 (TV2). POP, ItemCF, Content và UserCF đã triển khai và tích hợp E01 (Content chờ TV1 merge review), bốn adapter còn lại thuộc kế hoạch.
 
 UserCF đối chiếu với ItemCF để khảo sát ảnh hưởng của neighborhood theo user và theo item tới ranking, coverage, novelty và chi phí. Hai phương pháp sử dụng cùng positive train và giao thức đánh giá.
 
