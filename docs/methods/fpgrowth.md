@@ -1,0 +1,709 @@
+# M03 · FP-Growth và luật kết hợp cho gợi ý phim Top-K
+
+**M03-C.1 · Đã sửa bốn phát hiện và kiểm chứng lại adapter v2** · `feat/m03-fpgrowth` ·
+model ID `fpgrowth` · mốc đối chiếu `44268b8`.
+
+Mục tiêu là đo xem các phim thường được cùng một người đánh giá tích cực
+có giúp xếp hạng phim chưa đánh giá hay không. Cần tách đóng góp của luật
+khỏi phần danh sách do Most Popular bổ sung. Mục 1–13 ghi lại thiết kế và
+review trước khi code. Mục 14 ghi kết quả M03-B. Mục 15–16 ghi kết quả
+M03-C và thay đổi checkpoint v2. Chưa chạy validation.
+
+## 1. Phạm vi và nguồn quyết định
+
+Theo [D014](../12_decisions.md), M03 thuộc TV2 trong benchmark tám model.
+Nhãn M03-A cũ trong [lịch sử UserCF](usercf.md) thuộc M07 của TV1.
+Tài liệu này theo trình tự nghiên cứu, kiểm tra dữ liệu, thiết kế, kiểm chứng
+và bàn giao của M07. Các quyết định dưới đây chỉ áp dụng cho FP-Growth.
+
+| ID | TV2 chốt | Lý do và hệ quả |
+|---|---|---|
+| 01 | Tự triển khai FP-Growth trên CPU | Kiểm soát cách đếm, thứ tự và bộ nhớ. Đổi lại phải kiểm chứng cây và phép chiếu độc lập. |
+| 02 | Đối chứng bằng ví dụ tính tay, vét cạn và XᵀX int64 | Vét cạn kiểm tra cả bộ ba trên dữ liệu nhỏ. XᵀX kiểm tra toàn bộ cặp trên ML-1M. |
+| 03 | Mẫu số là số hàng train, kể cả basket rỗng | Giữ nguyên quần thể train khi đổi ngưỡng. Lọc hàng rỗng sẽ đổi support và lift. |
+| 04 | Điểm phim bằng Confidence lớn nhất của luật khớp | Một bằng chứng mạnh đủ tạo điểm. Cộng điểm dễ ưu ái user nhiều lịch sử và đếm lặp các luật phụ thuộc. |
+| 05 | Lift chỉ phục vụ phân tích và giải thích | Vẫn giữ luật có Lift ≤ 1 nếu đạt hai ngưỡng. Lọc theo Lift sẽ tạo biến thể khác. |
+| 06 | Điểm bằng nhau giữa các phim thì raw movieId tăng dần | Tuân thủ D04. Đề xuất dùng Lift để phá hòa trong [kế hoạch phương pháp](../04_methods.md) không áp dụng cho ranking M03. |
+| 07 | Độ dài tối đa 2 hoặc 3, tính cả vế phải | So sánh tác động của việc cho phép hai phim ở vế trái, giới hạn chi phí khai thác. |
+| 08 | 12 cấu hình, chọn theo validation NDCG@10 | Pilot là một ô trong lưới. Tách đánh giá cuối khỏi chọn tham số. |
+
+## 2. Cơ sở nghiên cứu và lựa chọn phương pháp
+
+[Agrawal, Imieliński và Swami, 1993](https://research.ibm.com/publications/mining-association-rules-between-sets-of-items-in-large-databases)
+đặt bài toán tìm quan hệ giữa các tập sản phẩm trong giao dịch. Ở đây một
+giao dịch là **toàn bộ phim có rating train ≥ 4 của một user**. Mỗi phim
+xuất hiện tối đa một lần. Hai phim có thể được đánh giá cách nhau nhiều năm.
+A → B diễn tả tỷ lệ có B trong nhóm có A, không suy ra thứ tự xem hay nhân quả.
+
+[Han, Pei, Yin và Mao, 2004, R11, tr. 53–87](https://hanj.cs.illinois.edu/pdf/dami04_fptree.pdf)
+trình bày cách nén những tiền tố chung và khai thác từng cơ sở dữ liệu điều kiện.
+Với mỗi hậu tố, chỉ các tiền tố đi đến nó mới có thể đóng góp cho phần mở rộng
+theo thứ tự của cây. Trọng số tại nút hậu tố cho biết chính xác số giao dịch
+đi qua tiền tố đó và chứa hậu tố. Đây là phần kế thừa từ bài báo. Cách tạo
+basket, giới hạn độ dài, sinh luật một đích, lấy max và fallback là thiết kế dự án.
+
+| Phương án | Giá trị | Giới hạn trong M03 |
+|---|---|---|
+| Apriori | Dễ kiểm tra từng tầng qua tính chất tập con | Danh sách ứng viên và số lần đếm có thể lớn khi giảm support |
+| Ma trận đồng xuất hiện | Đường chéo và hai chiều của một cặp đủ cho luật 1 → 1 | Không xác định được số lần đồng xuất hiện của ba phim từ các biên đôi |
+| FP-Growth | Chia sẻ tiền tố, tránh tạo trước mọi bộ ba | Cây có thể nén kém. Chi phí đầu ra vẫn tăng theo số mẫu |
+| Trung bình hoặc tổng Confidence | Tận dụng nhiều luật | Trung bình có thể giảm khi thêm một luật yếu. Tổng nhạy với độ dài lịch sử |
+
+**Nguồn triển khai và giấy phép.** Thiết kế dựa trên bài báo, tự viết ở M03-B.
+Không dùng mã triển khai FP-Growth bên thứ ba, nên phiên bản và giấy phép
+của implementation tham chiếu không áp dụng. Đối chứng dùng phép đếm độc lập
+và đại số ma trận với NumPy và SciPy (BSD-3-Clause cho mã chính của mỗi dự án).
+Không bổ sung dependency. Xem [nguồn nhóm](../11_references.md) và [lockfile](../../uv.lock).
+
+## 3. Định nghĩa toán học và quy tắc số học
+
+Gọi Bᵤ là basket positive train của hàng u, N là số hàng, n(S) là số hàng
+thỏa S ⊆ Bᵤ. Yêu cầu N > 0. Với N dương và mọi basket rỗng, tập luật rỗng hợp lệ.
+Đặt s là min_support, c là min_confidence, L là max_len.
+
+- Support của S bằng n(S)/N. S phổ biến khi n(S) ≥ m = ⌈sN⌉.
+- Với mỗi tập phổ biến S có 2 ≤ |S| ≤ L, lần lượt lấy từng j ∈ S làm đích.
+  Đặt A = S ∖ {j}. Mỗi luật A → j có support bằng support của S.
+- Confidence(A → j) = n(S)/n(A). Giữ luật khi n(S) ≥ c · n(A).
+- Lift(A → j) = N · n(S)/(n(A) · n({j})). Lift > 1 nghĩa là tỷ lệ có j
+  trong nhóm có A cao hơn tỷ lệ toàn train. Lift cao có thể đi cùng mẫu nhỏ.
+- Với j thuộc candidate của u, lấy max Confidence trên các luật có A ⊆ Bᵤ
+  và đích j. Không có luật thì bỏ khóa j. Không chuẩn hóa trên candidate.
+
+Mọi tập con của S có count ít nhất bằng n(S), vì thế cả hai mẫu số của
+luật đều dương và đã có trong bảng count. Thiếu count là lỗi trạng thái.
+Chỉ sinh luật sau khi đủ count. Không loại cả nhánh vì một luật trượt Confidence.
+
+Yêu cầu s,c hữu hạn trong (0,1], L nguyên thuộc {2,3}, loại boolean.
+Đọc ngưỡng theo giá trị thập phân, chuyển thành phân số p/q. Với support
+dùng (pN + q − 1) chia nguyên cho q. Với Confidence so q·n(S) ≥ p·n(A).
+Dùng số nguyên đủ rộng khi nhân chéo, kể cả lúc chọn max. Count lưu int64,
+chia ra float64 khi trả điểm. Không thêm epsilon hay làm tròn trước ranking.
+
+Nếu nhiều luật cùng điểm cho **cùng phim**, Lift cũng bằng nhau vì chung
+mẫu số support(j). Để chọn một lời giải thích ổn định, ưu tiên n(S) lớn hơn,
+rồi vế trái ngắn hơn, rồi tuple raw ID tăng dần theo thứ tự từ điển.
+Quy tắc này không tác động đến thứ tự giữa các phim.
+
+## 4. Khảo sát TrainBundle MovieLens 1M
+
+Đã đọc lại bằng `load_train_bundle` từ `data/processed/ml1m/<protocol_id>`,
+Python 3.12.10, NumPy 2.5.5, SciPy 1.18.1. Chỉ đọc manifest và dữ liệu train.
+Theo [D03](../05_data_pipeline.md), hai protocol có mốc thời gian khác nhau.
+Không gộp hàng, mapping, count hay checkpoint giữa hai bộ.
+
+| Tên tắt | Protocol | processed_fingerprint |
+|---|---|---|
+| Chính | warm_topk_v1 | `515f4540dd4f562784b410c8423befa2b8d0a2565d3a4790b35db1795a30cf9c` |
+| Dev70 | warm_topk_dev70_v1 | `313dfc44fbd757d900c1692f985f75f613e5a306143615245daf61b4f7ac294c` |
+
+| Train | Users | Phim | Positive nnz | Rỗng | P50 | P90 | P99 | Max | Tổng C(bᵤ,3) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Chính | 5400 | 3662 | 463021 | 4 | 54 | 199 | 447.01 | 1209 | 4732020636 |
+| Dev70 | 4870 | 3633 | 407879 | 5 | 52 | 194 | 445 | 1108 | 4084325699 |
+
+### Đối chứng cặp và giới hạn số bộ ba
+
+Hai cột Confidence ghi **số luật 1 → 1 / số phim đích phân biệt**.
+U₃ là cận trên của số bộ ba phổ biến phân biệt. Các số dưới đây tính từ
+ma trận train, chưa đo số bộ ba thực tế hay chất lượng recommendation.
+
+| Train | s | m | Phim phổ biến | Cặp phổ biến | c = 0.30 | c = 0.50 | U₃ |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Chính | 0.05 | 270 | 501 | 7678 | 9931 / 211 | 3615 / 104 | 367480 |
+| Chính | 0.02 | 108 | 1088 | 57994 | 48276 / 493 | 13646 / 264 | 7328022 |
+| Chính | 0.01 | 54 | 1554 | 170769 | 100758 / 705 | 25131 / 405 | 34705707 |
+| Dev70 | 0.05 | 244 | 487 | 7068 | 9218 / 201 | 3270 / 100 | 323892 |
+| Dev70 | 0.02 | 98 | 1066 | 53938 | 45365 / 472 | 12764 / 251 | 6609145 |
+| Dev70 | 0.01 | 49 | 1529 | 161160 | 95727 / 693 | 23852 / 403 | 31814512 |
+
+### Cách tái lập độc lập với FP-Growth
+
+1. Theo [hướng dẫn bàn giao](../16_data_handover.md), đối chiếu fingerprint.
+   Lấy X từ positive CSR nhị phân. Hiệu hai con trỏ hàng liên tiếp cho bᵤ.
+   Tính percentile nội suy tuyến tính trên mọi hàng và tổng bᵤ(bᵤ−1)(bᵤ−2)/6.
+2. Ép X sang int64 **trước** phép nhân G = XᵀX. Lưu d là bản sao đường chéo
+   rồi bỏ đường chéo khi xét cặp. Đếm dᵢ ≥ m và Gᵢⱼ ≥ m với i < j.
+3. Xét cả hai hướng của mỗi cặp phổ biến. Giữ i → j nếu 10Gᵢⱼ ≥ 3dᵢ
+   hoặc 10Gᵢⱼ ≥ 5dᵢ cho từng cột tương ứng. Đếm riêng số j phân biệt.
+4. Với mỗi i, gọi hᵢ là số j > i tạo cặp phổ biến với i theo chỉ số cột.
+   U₃ = Σ C(hᵢ,2). Mọi bộ ba phổ biến i < j < k cần cả ij và ik phổ biến.
+   Cận này còn tính cả trường hợp jk hoặc ijk trượt support.
+
+Ở s = 0.05 và c = 0.30, luật đôi chỉ có thể đưa tối đa 211 phim khác nhau
+vào phần model trên train chính. Số phim thực sự xuất hiện trong Top-K còn
+phụ thuộc lịch sử, candidate và cạnh tranh điểm. Không suy ra Coverage@K
+hoặc NoRuleRate từ bảng này.
+
+## 5. Kiến trúc dự kiến cho M03-B
+
+### Cây và bảng liên kết
+
+Mỗi nút mang item index, count, tham chiếu cha, ánh xạ con theo item và
+liên kết tới nút kế tiếp cùng item. Gốc không đại diện phim. Header Table
+lưu tổng count, đầu và cuối chuỗi nút của từng item. Khi thêm đường đi có
+trọng số w, tăng count của từng nút trên đường thêm w, chỉ nối header khi
+tạo nút mới. Tổng count trên chuỗi phải bằng count item trong cây hiện tại.
+
+Ở mỗi cây, đếm lại tần suất có trọng số, loại item dưới **m toàn cục**,
+sắp count giảm rồi raw ID tăng. Dùng cùng thứ tự cho mọi đường trong cây đó.
+Đường rỗng không tạo nút. Một basket dài không được cắt bớt theo thời gian
+hay popularity. Duyệt đường bằng vòng lặp vì chiều dài có thể vượt 1000.
+
+### Giả mã cho fit
+
+```text
+FIT(train, s, c, L)
+  Kiểm tra tham số và lấy N, m từ toàn bộ hàng train
+  Đọc lại được từng positive_basket với trọng số 1
+  Tạo cây gốc qua hai lượt đếm và chèn
+  MINE(cây gốc, tập rỗng)
+  Với mỗi S đã ghi có ít nhất hai phim
+    Với mỗi j thuộc S
+      A ← S bỏ j
+      Nếu count[S] / count[A] đạt c theo phép nhân chéo
+        Ghi vào chỉ mục A luật có đích j, count[S], count[A]
+  Sắp ổn định các danh sách theo ID và xác nhận bất biến
+  Công bố trạng thái đã fit sau khi hoàn thành mọi kiểm tra
+
+MINE(cây, hậu tố P)
+  Duyệt từng x theo thứ tự ngược của header đã sắp
+    S ← P hợp {x}
+    Ghi count[S] bằng tổng count chuỗi x, khóa chuẩn hóa theo ID
+    Nếu kích thước S bằng L thì chuyển sang x kế tiếp
+    Với mỗi nút v của x, lấy đường từ gốc tới cha v, bỏ gốc
+    Gán cho mỗi đường không rỗng trọng số count[v]
+    Dựng cây điều kiện từ các đường trên, vẫn dùng m
+    Nếu cây có item thì MINE(cây điều kiện, S)
+    Giải phóng cây điều kiện trước khi xét hậu tố tiếp theo
+```
+
+**Vì sao đếm đủ và duy nhất.** Mỗi tập có đúng một phim đứng cuối theo
+thứ tự của cây hiện hành. Mọi hàng chứa tập này đi qua đúng một nút của
+phim cuối và chứa phần còn lại trên đường cha. Chiếu theo count nút giữ
+nguyên số hàng đó. Lặp lại lập luận trong cây điều kiện. Nếu item bị loại
+vì thiếu m thì mọi tập mở rộng chứa nó cũng thiếu m. Đổi thứ tự cục bộ
+sau khi chiếu vẫn giữ tính duy nhất. Gặp lại khóa tập đã ghi là lỗi.
+Cây một đường dùng cùng thủ tục để tránh một nhánh tối ưu riêng khó kiểm tra.
+
+### Giả mã cho score
+
+```text
+SCORE(raw user, raw candidates)
+  Xác minh trạng thái, ánh xạ user và candidate qua mapping của train
+  H ← tập đầy đủ các item index trong positive_basket của user
+  Với mỗi i trong H
+    Xét danh sách luật có vế trái {i} nếu có
+    Dù danh sách đơn rỗng, vẫn tra chỉ mục cặp khi L = 3
+    Với mỗi j > i có chỉ mục vế trái {i,j} và j thuộc H
+      Xét danh sách luật có vế trái {i,j}
+  Khi xét một luật, bỏ qua đích ngoài candidates
+  Với mỗi đích còn lại giữ luật tốt nhất theo mục 3
+  Trả ánh xạ raw movieId sang Confidence float64 cho các đích có luật
+```
+
+Chỉ mục đơn và chỉ mục cặp dùng cùng thứ tự ID. Với cặp, chỉ lưu một
+chiều theo ID nhỏ hơn và tra membership trong H. Không quét mọi luật
+cho từng candidate. Không cắt top luật theo vế trái vì các đích đầu có thể
+đã bị loại khỏi candidate. Không tồn tại luật khớp thì trả mapping rỗng.
+
+**M03-A1-01 · Tách hai chỉ mục.** Nếu sau này lọc H để tăng tốc, tập lọc
+phải là hợp các thành viên của mọi vế trái, gồm cả hai vị trí trong mỗi cặp.
+Ca hồi quy dùng 10 basket gồm 3 ABC, 1 AB, 3 A và 3 B. Với s = 0.30,
+c = 0.60, A → C và B → C chỉ đạt 3/7. A → B và B → A cũng trượt ở 4/7.
+Do đó A và B đều không là khóa luật đơn. Với hàng AB và candidate C,
+L = 3 phải trả C với 3/4 từ AB → C, còn L = 2 trả rỗng.
+
+## 6. Chi phí, phần cứng và điều kiện dừng
+
+Gọi bᵤ là số positive, fᵤ là số phim còn lại sau lọc, T là tổng số nút cây
+gốc ngoài root, F là số tập phổ biến và R là số luật qua ngưỡng.
+
+- Hai lượt gốc cần đọc O(Σ bᵤ), sắp O(Σ fᵤ log(1+fᵤ)), chèn trung bình
+  O(Σ fᵤ) với bảng băm. T ≤ Σ fᵤ ≤ nnz. Không áp dụng cận T này cho tổng
+  mọi cây điều kiện.
+- Chi phí khai thác phụ thuộc tổng độ dài các đường chiếu đã duyệt và
+  sắp lại trên mọi cây. Duyệt sâu giữ cây tổ tiên và một nhánh điều kiện
+  tại một thời điểm. Cần tính thêm bộ đệm đường chiếu, bảng F và chỉ mục R.
+  Sinh tối đa 2F₂ + 3F₃ luật trước lọc với Fₖ là số tập độ dài k.
+- Score cần tạo tập candidate, duyệt lịch sử, các khóa cặp kề và danh sách
+  luật thực sự khớp. Trường hợp xấu có C(|H|,2) cặp và phải đọc tới R luật.
+  Bộ nhớ tạm theo candidate, lịch sử và số đích được hỗ trợ.
+- Ma trận đối chứng dense int64 chính chiếm 3662² × 8 byte, khoảng 102.3 MiB
+  riêng phần tử. Với s = 0.01, cận 3U₃ cho phép tới 104117121 luật từ bộ ba
+  trước lọc. Nếu mỗi bản ghi dùng ba ID int32 và hai count int64 đóng gói
+  sát nhau, riêng mức cận này tương ứng khoảng 2.72 GiB, chưa có chỉ mục.
+  Đây là kịch bản theo cận trên, không phải dự báo RSS.
+- CPU thuận tiện cho thao tác con trỏ và nhánh không đều. Chưa có số đo
+  biện minh cho GPU. Bắt đầu bằng một tiến trình, đo peak RSS, thời gian
+  dựng cây, khai thác, sinh luật, score, lưu và nạp riêng.
+
+Trước pilot, ghi CPU, RAM khả dụng, dung lượng đĩa, giới hạn RSS và thời gian
+cho máy chạy trong [experiment note](../14_experiment_template.md). Dùng tiến trình
+giám sát để dừng khi vượt ngân sách. Ghi cấu hình, bước dừng, số nút, số tập
+và số luật đã xử lý. Không dùng checkpoint dở, không tự tăng s hay c, không
+điền điểm cho trial lỗi. Nếu cần đổi lưới, trình nhóm trước khi chạy lại.
+Ngưỡng tài nguyên cụ thể phụ thuộc máy chạy M03-D.
+
+**M03-A1-05 · Theo dõi bộ nhớ theo giai đoạn.** Giá trị 2.72 GiB chỉ mô tả
+phần dữ liệu đóng gói tại cận đã nêu. Không dùng giá trị đó làm giới hạn RSS.
+
+| Giai đoạn | Trạng thái cùng tồn tại | Bằng chứng cần ghi |
+|---|---|---|
+| Mining | Train, cây gốc, header, cây con trên nhánh hiện tại, đường chiếu và bảng count | Số nút, độ sâu, số tập theo độ dài, peak RSS |
+| Sinh luật | Bảng count còn cần tra, chỉ mục đơn và cặp đang tạo | Số luật trước và sau lọc, peak RSS khi hai bảng cùng tồn tại |
+| Score | Train, chỉ mục, tập H, candidate và luật tốt nhất từng đích | Số khóa cặp đã duyệt, số luật khớp, RSS và thời gian theo độ dài lịch sử |
+| Save/load | Trạng thái model, mảng chuyển đổi, bộ đệm NPZ và chỉ mục dựng lại | Peak RSS riêng cho lưu và nạp, kích thước file |
+
+Tính cả chi phí object Python, dictionary, tuple và liên kết cha/con. Tránh
+giữ danh sách mọi cây con. Bỏ tham chiếu cây sau mining và bảng count dư
+sau sinh luật. Chu trình tham chiếu có thể trì hoãn thu hồi bộ nhớ. Đo RSS
+từ tiến trình giám sát, ghi khoảng lấy mẫu và RSS nền sau nạp train.
+Khi tra cặp theo danh sách kề, chi phí gồm cả các j không thuộc H.
+C(|H|,2) chỉ chặn số cặp khớp, không chặn tổng số khóa kề phải duyệt.
+Chỉ mở rộng sang L = 3 sau khi ghi nhận pilot trong ngân sách. Đo lần lượt
+từ s lớn đến nhỏ và dừng theo quy tắc trên nếu chạm giới hạn.
+
+## 7. Ví dụ tính tay và kết quả kỳ vọng
+
+Quy ước A < B < C < D < E theo raw ID. Dùng s = 0.30, c = 0.60, L = 3.
+Các hàng giống nhau thuộc những user khác nhau.
+
+| Hàng | Basket | Hàng | Basket |
+|---|---|---|---|
+| 1 | ABC | 6 | ABD |
+| 2 | ABC | 7 | ABCD |
+| 3 | AB | 8 | AD |
+| 4 | AC | 9 | CE |
+| 5 | BC | 10 | ∅ |
+
+N = 10, m = 3. A có 7, B và C mỗi phim 6, D có 3, E có 1.
+Sau khi loại E, hàng 9 vẫn đóng góp cho C.
+
+```text
+root
+├─ A 7
+│  ├─ B 5
+│  │  ├─ C 3
+│  │  │  └─ D 1
+│  │  └─ D 1
+│  ├─ C 1
+│  └─ D 1
+├─ B 1
+│  └─ C 1
+└─ C 1
+```
+
+Header C có tổng 3 + 1 + 1 + 1 = 6. Các tiền tố khác rỗng của C là
+AB trọng số 3, A trọng số 1 và B trọng số 1. Suy ra AC = 4, BC = 4,
+ABC = 3. Với D có ABC, AB và A cùng trọng số 1. Chỉ A đạt 3 nên có AD,
+không có ABD dù B xuất hiện trong hai trên ba đường của D.
+Bổ sung AB = 5 được 4 tập đơn, 4 cặp, 1 bộ ba.
+
+| Tập | Luật và Confidence | Luật giữ |
+|---|---|---|
+| AB | A → B 5/7, B → A 5/6 | Cả hai |
+| AC | A → C 4/7, C → A 4/6 | C → A |
+| AD | A → D 3/7, D → A 3/3 | D → A |
+| BC | B → C 4/6, C → B 4/6 | Cả hai |
+| ABC | AB → C 3/5, AC → B 3/4, BC → A 3/4 | Cả ba |
+
+Kỳ vọng 11 luật trước lọc và 9 sau lọc. AB → C có support 0.30,
+Confidence 0.60 và Lift 1. Luật đạt đúng hai ngưỡng vẫn được giữ.
+Nếu bỏ hàng rỗng, Lift này thành 0.9, cho thấy cần kiểm tra cả mẫu số.
+
+- Hàng 3 với candidate C,D,E chỉ hỗ trợ C. B → C đạt 4/6 vượt
+  AB → C đạt 3/5. Với K = 2, D04 bổ sung D trước E theo count train.
+- Hàng 4 với candidate B,D,E cho điểm B bằng 3/4 nhờ AC → B,
+  cao hơn 5/7 và 4/6. Khi L = 2 điểm B giảm còn 5/7.
+- Hàng 9 với candidate A,B,D cho A và B cùng 4/6. A đứng trước B
+  dù Lift của C → A nhỏ hơn Lift của C → B. Đây là ca hồi quy cho D04.
+- Hàng 10 trả mapping rỗng khi gọi trực tiếp. Hàng này không thuộc cohort warm.
+
+## 8. Tương thích D04 và E01
+
+Theo [Shared Data Contract](../15_shared_data_contract.md) và [E01](e01.md),
+adapter chịu trách nhiệm học luật và trả điểm. Các bước dưới đây là yêu cầu
+cho phiên bản đầu tiên, chưa đăng ký vào runner.
+
+| Giao diện | Trách nhiệm và kiểm tra |
+|---|---|
+| `fit(train: TrainBundle) -> None` | Chỉ đọc positive_basket theo internal index. Giữ mapping và metadata tương ứng. Không sửa CSR đầu vào hoặc đọc partition khác. |
+| `score(user_id, candidate_ids)` | Nhận raw ID, trả subset mapping raw ID → số hữu hạn. Candidate rỗng trả mapping rỗng. Báo lỗi nếu chưa fit hoặc ID lạ. |
+| `capabilities` | `ModelCapabilities(False)`. Item zero-positive không thể có luật đạt support dương. |
+| `save(directory)` | Thư mục mới, rỗng. Ghi sidecar D04 qua ModelArtifactMetadata.from_train và lưu model_metadata.json. Không ghi đè. |
+| `load(directory, train)` | Gọi ModelArtifactMetadata.load_for_train với ID và version trước khi đọc state. Bất kỳ lệch metadata nào đều dừng. |
+
+Đề xuất version `1`. Lưu JSON mô tả phiên bản, ngưỡng, L, số hàng, kích thước
+và checksum của NPZ. NPZ chỉ chứa mảng số cho count đơn và các bảng luật
+theo độ dài vế trái, mỗi dòng có ID, count hợp và count vế trái. Nạp với
+pickle tắt. Kiểm tra checksum, dtype, shape, miền chỉ số, tính duy nhất,
+đích ngoài vế trái, count hợp dương không vượt count hai vế, ngưỡng và thứ
+tự chuẩn. Dựng lại chỉ mục từ bảng và lấy lịch sử từ train tương thích.
+Không cần lưu cây hay bản sao lịch sử. Checksum hỗ trợ phát hiện hỏng file,
+không thay thế kiểm tra fingerprint hoặc nguồn gốc artifact.
+
+### M03-A1-04 · Bất biến của checkpoint và vòng đời model
+
+1. Lưu vector count đơn đủ mọi cột theo mapping, kể cả count 0. Khi nạp,
+   đối chiếu chính xác với `train.popularity`, N với số hàng, phiên bản và
+   bộ (s,c,L) với cấu hình đã lưu. Runner đối chiếu thêm với cấu hình run
+   khi tích hợp. D04 sidecar chỉ xác nhận danh tính model và dữ liệu.
+2. Ghi rõ ID trong NPZ là internal index. Vế trái sắp tăng nghiêm ngặt.
+   Mỗi khóa (A,j) duy nhất. Với L = 2 bảng luật hai tiền đề phải rỗng.
+   Kiểm tra lại m và Confidence bằng số nguyên từ tham số đã nạp.
+3. Mọi lần gặp cùng tập, dù ở vế trái hay tập hợp hai vế, phải cho cùng
+   count. Ví dụ AB → C và AC → B phải có cùng n(ABC). Đối chiếu count
+   tiền đề đơn với vector singleton. Không đòi mọi hướng luật cùng tồn tại
+   vì từng hướng có thể trượt Confidence. Các bất biến này không chứng minh
+   bảng luật đầy đủ, việc đó thuộc đối chứng M03-C.
+4. Ghi state và checksum vào thư mục mới, ghi sidecar cuối cùng. Chỉ nhận
+   checkpoint đủ file và qua mọi kiểm tra. Thư mục dở phải bị từ chối,
+   lần ghi sau dùng thư mục mới. Thử sửa count rồi tính lại checksum để
+   xác minh kiểm tra ngữ nghĩa hoạt động độc lập với kiểm tra file.
+5. Fit xây trạng thái riêng đến khi kiểm tra xong mới thay thế trạng thái
+   đang dùng. Lỗi lần đầu giữ model chưa fit. Refit lỗi giữ nguyên toàn bộ
+   bản tốt trước đó, gồm metadata và điểm. Không tiếp tục run bị lỗi.
+
+### M03-A1-06 · Ranh giới raw ID khi gọi score trực tiếp
+
+| Đầu vào | Hành vi dự kiến |
+|---|---|
+| Chưa fit hoặc chưa load thành công | Báo `ContractError` trước khi tra mapping |
+| Số nguyên Python hoặc NumPy trong miền ID | Chấp nhận, chuẩn hóa thành int |
+| Boolean, số thực, chuỗi, kể cả nằm lẫn trong dãy số nguyên | Báo `TypeError` trước khi ép kiểu cả dãy |
+| User hoặc candidate lạ | Báo `UnknownEntityError`, không dùng sentinel −1 để index |
+| User hợp lệ, candidate rỗng | Trả mapping rỗng |
+| User biết nhưng không có positive, candidate hợp lệ | Trả mapping rỗng |
+| Candidate hợp lệ bị lặp | Chỉ chấm một lần cho mỗi ID, kết quả không phụ thuộc thứ tự |
+
+Kiểm tra user trước khi trả sớm cho candidate rỗng. Kiểm tra toàn bộ
+candidate trước khi trả sớm cho lịch sử rỗng. Đây là lựa chọn của adapter
+M03 cho lời gọi trực tiếp. Wrapper chung vẫn áp dụng điều kiện eligible.
+
+D04 loại mọi rating đã quan sát kể cả rating thấp khi xây candidate.
+Model không cộng điểm popularity, tự lọc seen hoặc tự chèn fallback.
+D04 xếp điểm giảm, raw ID tăng rồi nối phần thiếu bằng positive count giảm
+và raw ID tăng, kể cả phim count 0. Không lặp phim. Khi thiếu candidate
+thì trả danh sách ngắn. E01 chấm toàn bộ candidate một lần mỗi user và
+lấy K = 5, 10, 20 trên cùng cohort.
+
+### Phân biệt ba đại lượng
+
+Gọi U là tập user thực sự được đánh giá, aᵤ là số candidate có điểm trước
+fallback, fᵤₖ là số phim fallback, rᵤₖ là độ dài danh sách trả về.
+
+- Raw NoRuleRate = số u có aᵤ = 0 chia |U|. Tính sau lọc candidate,
+  trước cắt K. Luật chỉ trúng phim đã thấy vẫn tính là không có đích hợp lệ.
+- User fallback rate@K = số u có fᵤₖ > 0 chia |U|.
+- Tỷ trọng vị trí fallback@K = Σ fᵤₖ / Σ rᵤₖ. Đây là chẩn đoán bổ sung
+  của M03, tính trên số vị trí thực trả.
+
+Mẫu số 0 trả None. Ở hàng 3 của ví dụ, K = 2 cho aᵤ = 1, fᵤₖ = 1,
+rᵤₖ = 2. User này cần fallback nhưng không thuộc nhóm no-rule.
+Báo cáo thêm Coverage@K trước và sau fallback, tỷ lệ candidate có điểm,
+số user, số luật từng độ dài, số đích phân biệt. Giữ dữ liệu từng user
+ở máy local. Không tự đổi schema metric chung để thêm chẩn đoán.
+
+**M03-A1-02 · Điểm thu thập NoRuleRate tại M03-D.** Ở mốc đối chiếu,
+[evaluator](../../src/movie_rec/evaluation/evaluator.py) tạo một
+`RecommendationResult` mỗi user tại max K. [Aggregation](../../src/movie_rec/evaluation/aggregation.py)
+chỉ trả metric từng user cùng thống kê tổng hợp. Hai dãy supported count
+(0,10) và (5,5) đều có tổng 10 nhưng NoRuleRate lần lượt là 1/2 và 0.
+
+Đếm số result có `supported_candidate_count == 0` trên danh sách gốc trước
+khi tách các K. Đối chiếu đúng tập user eligible, không trùng ID, ghi tử số,
+mẫu số và tỷ lệ một lần cho mỗi run. Không gọi score lần hai. Không suy từ
+số slot fallback hoặc số user thiếu K. M03-D cần thống nhất với người phụ
+trách E01 cách xuất diagnostic trước khi thay đổi giao diện chung. Nghiệm thu
+bằng hai dãy trên và kiểm tra tỷ lệ bất biến ở K = 5, 10, 20.
+
+## 9. Pilot và kế hoạch validation
+
+Lưới cho `warm_topk_v1` là tích Descartes của ba trục.
+
+| Tham số | Giá trị | Ý nghĩa khi so sánh |
+|---|---|---|
+| min_support | 0.05, 0.02, 0.01 | Mức mở rộng tập phim và chi phí |
+| min_confidence | 0.30, 0.50 | Đánh đổi giữa số luật và độ mạnh có điều kiện |
+| max_len | 2, 3 | Giá trị tăng thêm của luật có hai phim ở vế trái |
+
+Bắt đầu ở (0.05, 0.30, 2). [Config](../../configs/models/fpgrowth.json)
+tại M03-A ghi proposed_pilot_defaults (0.02, 0.30, 3), một ô khác trong lưới.
+M03-B cần truyền tham số tường minh và kiểm tra config hiệu lực trước pilot.
+Không thay config trong M03-A. Mốc kiểm tra đầu tiên là 7678 cặp, 9931 luật,
+211 đích trên train chính. **Chưa có kết quả chạy model.**
+
+**M03-A1-03 · Nguồn tham số thực thi.** [Runner](../../src/movie_rec/experiments/runner.py)
+truyền trực tiếp params trong JSON vào constructor. M03-B cần đồng bộ
+default constructor và JSON về (0.05, 0.30, 2). Kiểm tra khởi tạo mặc định,
+khởi tạo từ JSON và truyền bộ khác tường minh, ví dụ (0.02, 0.30, 3).
+Trường hợp cuối phải giữ nguyên override. M03-D đối chiếu tham số thực dùng
+với config run, checkpoint sau load và định danh thí nghiệm trước khi nhận
+kết quả. Khi đăng ký adapter, cập nhật cả kiểm tra registry trong
+[test E01](../../tests/integration/test_e01_adapters.py) và giữ các adapter cũ.
+
+Chạy mỗi cấu hình xác định một lần theo [protocol](../06_evaluation.md).
+Thử L = 2 trước, sau đó L = 3 theo s giảm dần. Với cùng s,L, có thể dùng
+lại count bất biến nếu chứng minh tương đương và ghi rõ chi phí dùng chung.
+Mỗi bộ tham số vẫn tính một trial. Dev70 chỉ kiểm tra độ nhạy theo kế hoạch
+nhóm, không chọn lại tham số. Chọn validation NDCG@10 lớn nhất chưa làm tròn.
+
+**M03-A1-08 · Chọn cấu hình cuối.** Pilot chỉ kiểm tra khả năng chạy và
+tính đúng. Nếu validation NDCG@10 bằng nhau tuyệt đối, TV2 đề xuất ưu tiên
+L nhỏ hơn, s lớn hơn rồi c lớn hơn để giảm số luật. Ghi quy tắc nhóm xác nhận
+vào kế hoạch trước khi tuning. Chưa coi đề xuất này là quyết định chung.
+Quy tắc hòa giữa các phim vẫn là raw movieId tăng dần trong mọi trial.
+
+Ghi đủ Precision, Recall, NDCG, Coverage, Novelty theo E01, chi phí và
+chẩn đoán mục 8. Đối chiếu với POP cùng cohort để tránh quy kết điểm do
+fallback cho luật. Không chọn mô hình từ điểm test. Không refit trên
+validation. Test chỉ thuộc đợt đánh giá cuối sau khi nhóm khóa cấu hình.
+
+## 10. Kế hoạch kiểm chứng và tiêu chí nghiệm thu
+
+| Giai đoạn | Ca kiểm tra | Điều kiện đạt |
+|---|---|---|
+| B · xây cây | Hàng trùng giữa user, đường rỗng, cây một nhánh, tiền tố có trọng số, item đồng count | Khớp cây mục 7, tổng header đúng, không mất trọng số, thứ tự ổn định |
+| B · ngưỡng | Count ngay dưới, bằng và trên m, sN không nguyên, c = 1, s = 1, NaN, boolean, L sai | So chính xác ở biên, từ chối cấu hình sai |
+| B · luật | L = 2 và 3 trên ví dụ | L = 2 có 8 tập và 6 luật giữ. L = 3 có 9 tập và 9 luật giữ. Không có đích lặp trong vế trái |
+| B · score | Hàng 3, 4, 9, 10, raw ID thưa, đảo candidate, không có luật, mọi đích đã seen | Đúng tập khóa và max, không thêm điểm 0. Hòa theo raw ID tại D04 |
+| C · đối chứng nhỏ | Liệt kê mọi tập tới L trên tập phim nhỏ, đếm bằng kiểm tra tập con trực tiếp, sinh luật và quét tuyến tính | So từng khóa, count, luật và điểm với adapter. Không dùng chung hàm đếm, sinh luật hoặc chỉ mục |
+| C · biến đổi | Đảo thứ tự hàng kèm mapping, nhân đôi toàn bộ giao dịch, hạ s hoặc c | Đảo hàng giữ luật. Nhân đôi tăng gấp đôi count, giữ tỷ lệ. Hạ ngưỡng không làm mất luật cũ |
+| C · ML-1M | Đối chiếu từng singleton, cặp và hướng luật với XᵀX. Với bộ ba, chọn mẫu cố định cùng các ca sát m và giao ba tập user | Khớp count nguyên và điều kiện giữ. Không suy rộng từ mẫu thành kiểm tra toàn bộ bộ ba |
+| C · số học | So với phân số chính xác, gồm luật đồng điểm và phim có Lift khác nhau | Count, membership và thứ hạng khớp tuyệt đối. Sai số tuyệt đối điểm ≤ 1e−12 |
+| D · lưu và nạp | Round-trip, nhầm protocol, sai fingerprint, version, NPZ hỏng hoặc trùng luật | Điểm và danh sách giữ nguyên sau nạp đúng. File sai bị từ chối trước scoring |
+| D · tích hợp | Kiểm tra registry và test adapter E01, giữ nguyên các model cũ, K lớn hơn số ứng viên, thiếu score một phần và toàn bộ | Đúng cohort, không leakage, không duplicate, chẩn đoán khớp tính tay |
+| D · tài nguyên | Basket dài, nhiều nhánh, chạy lặp, lỗi giữa fit | Không tràn ngăn xếp theo độ dài basket, không dùng trạng thái dở, báo chi phí thực |
+| E · bàn giao | Chạy lại pytest, Ruff, kiểm tra lock và diff, rà soát báo cáo và CI | Ghi lệnh, phiên bản, fingerprint, kết quả thật và giới hạn. Reviewer độc lập kiểm tra trước khi PM duyệt |
+
+## 11. Rủi ro và quyết định chuyển giai đoạn
+
+- **Thiên lệch phổ biến.** Confidence cao có thể do đích quá phổ biến.
+  Đọc Lift, Coverage và Novelty cùng POP. Không đổi công thức sau khi thấy điểm.
+- **Lịch sử dài.** Mỗi user chỉ đóng góp một lần cho mỗi tập, nhưng user
+  hoạt động nhiều đóng góp cho nhiều tập hơn. Không lấy mẫu bớt basket.
+- **Phim hiếm và user ít positive.** Ngưỡng support có thể giới hạn mạnh
+  phạm vi gợi ý. Không loại user không có luật khỏi đánh giá.
+- **Giới hạn diễn giải.** Dữ liệu rating có chọn lọc, cohort warm không đại diện
+  user mới. Kết quả ML-1M không tự động áp dụng cho ML-20M.
+
+**Bằng chứng M03-A.** TV2 chốt các lựa chọn 01–08. AI hỗ trợ tổng hợp nguồn,
+phân tích D04, tính thống kê tổng hợp trên hai TrainBundle và đối chiếu ví dụ
+bằng vét cạn độc lập. Đã xác nhận 9 tập phổ biến và 9 luật đạt ngưỡng ở L = 3.
+Chưa có kiểm thử adapter. Việc kiểm tra độc lập của con người vẫn cần ghi
+trong note hoặc PR, gồm phép chiếu có trọng số, mẫu số, các ca hòa và khả năng
+tái lập bảng train. Không ghi nhận thay reviewer.
+
+## 12. M03-A.1 · Bằng chứng kiểm chứng độc lập
+
+Lần rà soát chỉ đọc tại `44268b8` đối chiếu kế hoạch gốc `6dd28b1`,
+D04 `cac5568`, M07 `0c19773` và E01 `44268b8`. M03 vẫn thuộc TV2 theo
+[roadmap](../08_roles_and_roadmap.md). D014 không chuyển FP-Growth sang M07.
+
+### Đối chứng bằng giao tập user
+
+M03-A dùng XᵀX. M03-A.1 đọc lại hai TrainBundle bằng cùng loader, đối chiếu
+cả hai fingerprint đầy đủ ở mục 4 rồi thực hiện cách đếm khác trên CPU.
+Hai phép đo dùng chung nguồn dữ liệu, nên chỉ kiểm tra độc lập cách đếm,
+không kiểm định lại logic chia tập D03.
+
+1. Đi qua từng hàng bằng `positive_basket`. Ghi kích thước kể cả hàng rỗng.
+   Với mỗi phim i, đặt bit u trong bitset Uᵢ khi hàng u chứa i.
+2. Đếm số bit bật của Uᵢ để lấy n(i). Chỉ ghép hai phim đủ m, mỗi cặp
+   i < j một lần. Đếm bit bật của giao Uᵢ ∩ Uⱼ để lấy n(ij).
+3. Với cặp đạt m, tăng hᵢ. Kiểm tra riêng từng hướng bằng nhân chéo với
+   count tiền đề tương ứng. Đếm luật và đích phân biệt, cộng C(hᵢ,2) như mục 4.
+
+| Train | m | Phim / cặp | Luật / đích ở 0.30 | Luật / đích ở 0.50 | Cận U₃ |
+|---|---:|---:|---:|---:|---:|
+| Chính | 270 | 501 / 7678 | 9931 / 211 | 3615 / 104 | 367480 |
+| Chính | 108 | 1088 / 57994 | 48276 / 493 | 13646 / 264 | 7328022 |
+| Chính | 54 | 1554 / 170769 | 100758 / 705 | 25131 / 405 | 34705707 |
+| Dev70 | 244 | 487 / 7068 | 9218 / 201 | 3270 / 100 | 323892 |
+| Dev70 | 98 | 1066 / 53938 | 45365 / 472 | 12764 / 251 | 6609145 |
+| Dev70 | 49 | 1529 / 161160 | 95727 / 693 | 23852 / 403 | 31814512 |
+
+Cả sáu dòng khớp các tổng ở mục 4. Hai bộ cũng khớp kích thước, nnz,
+số basket rỗng, P50/P90/P99/max và tổng số lượt chọn ba phim trong từng
+basket. Chưa so từng khóa giữa hai phương pháp trên ML-1M. U₃ vẫn là
+cận trên. Chưa đo số bộ ba phổ biến thực tế, thời gian model hay chất lượng
+xếp hạng. Lần kiểm tra này không đọc nhãn validation hoặc test.
+
+Ví dụ mục 7 đã được vét cạn trực tiếp trên 10 basket trong M03-A và soát
+lại ở A.1. Bốn tập đơn, bốn cặp và một bộ ba cho 8 + 3 hướng luật.
+Loại A → C và A → D còn 9 luật. Khi L = 2 bỏ ba hướng của ABC còn 6.
+Đây là bằng chứng tính toán do AI hỗ trợ. Chưa có xác nhận của reviewer
+con người hoặc kết quả chạy implementation.
+
+## 13. M03-A.2 · Tiêu chí nghiệm thu sau review
+
+### M03-A1-07 · Các ca hồi quy bắt buộc bổ sung cho M03-B
+
+Các ca sau bổ sung cho mục 10. Chúng mô tả kết quả kỳ vọng trước khi viết
+test. Không đánh dấu đạt khi chưa chạy trên adapter.
+
+| Ca | Dữ liệu hoặc thao tác | Kết quả cần đạt |
+|---|---|---|
+| Chỉ có luật cặp cho đích | 10 basket tại mục 5, đảo thứ tự candidate và lặp ID | C đạt 3/4 khi L = 3, mất hỗ trợ khi L = 2 |
+| Trọng số và ngưỡng toàn cục | Dùng nhánh C và D mục 7 | AB trong phép chiếu C có trọng số 3, ABC = 3. ABD = 2 không được giữ |
+| Đảo thứ tự cục bộ | 3 ABC, 1 BC, 2 A, s = 0.50 | Gốc A = 5 trước B = 4 và C = 4. Chiếu C có B = 4 trước A = 3. ABC xuất hiện đúng một lần với count 3 |
+| Đường dài | Một basket 1209 phim, đặt L = 2, s = 1 | Duyệt đường không tràn ngăn xếp. Kiểm tra dựng và chiếu riêng để tránh sinh mọi luật trong unit test |
+| Mọi hàng rỗng | N dương, chỉ có rating dưới 4 | Không có luật, score rỗng, save/load giữ kết quả |
+| Basket trùng và ngưỡng đúng biên | Hàng 1, 2 và 7 của ví dụ mục 7 cùng chứa ABC | Đếm đủ ba user, AB → C đạt đúng s và c |
+| ID và zero-positive | ID thưa, ID lạ ở cuối dãy, boolean, user rỗng, phim chỉ có rating thấp | Khớp bảng mục 8, không đọc nhầm hàng cuối, không trả khóa cho phim thiếu tín hiệu |
+| Checkpoint hỏng | Lệch fingerprint, thiếu file, count xung đột, luật cặp ở L = 2 | Từ chối trước score, kể cả state sai ngữ nghĩa có checksum hợp lệ |
+| Refit lỗi | Gây lỗi giữa fit lần đầu và khi đã có bản tốt | Lần đầu chưa fit. Lần sau điểm, metadata và cấu hình cũ còn nguyên |
+
+### Điều kiện chuyển giai đoạn
+
+| Phát hiện | Quyết định đã ghi | Bằng chứng phải có để nghiệm thu |
+|---|---|---|
+| M03-A1-01 | H đầy đủ và hai chỉ mục độc lập, mục 5 | B · ca chỉ có luật cặp đạt |
+| M03-A1-02 | Đếm user trước aggregation, mục 8 | D · thống nhất đầu ra với E01, phân biệt 1/2 và 0 trên hai dãy đối chứng |
+| M03-A1-03 | Đồng bộ nguồn tham số, mục 9 | B · constructor và JSON khớp, override có hiệu lực. D · runner và checkpoint khớp |
+| M03-A1-04 | Bất biến state, mục 8 | B · round-trip, lỗi ghi dở và refit. C · kiểm tra độc lập state sai |
+| M03-A1-05 | Đo bộ nhớ từng giai đoạn, mục 6 | D · ghi ngân sách trước pilot, lưu số đo và lý do dừng nếu có |
+| M03-A1-06 | Hành vi raw ID, mục 8 | B · từng dòng của bảng ID có test |
+| M03-A1-07 | Ma trận kiểm thử mục 10 và 13 | B · test hồi quy đạt. C · đối chứng độc lập theo từng khóa và điểm |
+| M03-A1-08 | Tách pilot và lựa chọn cuối, mục 9 | D · ghi nhận quy tắc hòa được nhóm xác nhận trước tuning |
+
+**Kết luận A.2.** Giữ nguyên tám quyết định của TV2 ở mục 1. Cả tám phát hiện
+đã có phương án xử lý ở mức thiết kế. TV2 có thể bắt đầu M03-B khi cho phép
+triển khai. Việc thống nhất đầu ra NoRuleRate, ngân sách máy và quy tắc hòa
+giữa cấu hình thuộc M03-D. M03-E cập nhật bằng chứng thực thi và ghi nhận
+review của con người. A.2 chỉ cập nhật tài liệu, chưa thay đổi mã hay config.
+
+## 14. M03-B · Triển khai và kiểm chứng cục bộ
+
+[FPGrowth](../../src/movie_rec/models/fpgrowth.py) phiên bản 1 và JSON đã
+đồng bộ ở s = 0.05, c = 0.30, L = 2. Constructor nhận ba tham số ở mục 9.
+Sau fit hoặc load, `params`, `rule_count` và `model_metadata` cung cấp cấu
+hình, tổng số luật và định danh D04. `score` trả điểm theo raw ID.
+
+Hai chi tiết triển khai khác cách biểu diễn ban đầu ở mục 5 và 6.
+Header giữ danh sách nút theo item. Bảng tra con theo (cha, item) chỉ tồn tại
+trong lúc chèn, sau đó chỉ giữ đường cha để chiếu. Mỗi hàng luật trong NPZ
+dùng int64 cho cả ID và count, nên một hàng hai tiền đề chiếm 40 byte.
+Ước lượng 28 byte mục 6 chỉ áp dụng cho phương án ID int32.
+
+Checkpoint gồm `rules.npz`, `fpgrowth.json` và `model_metadata.json`.
+JSON lưu thêm tổng số luật để phát hiện mất dòng ngay cả khi checksum NPZ
+đã được tính lại. Cần cung cấp TrainBundle tương thích khi load.
+
+### Bằng chứng thực thi
+
+- [51 test FP-Growth](../../tests/unit/test_fpgrowth.py) gồm ví dụ tính tay,
+  vét cạn trên các basket cố định và 8 seed từ 0 đến 7, D04 ranking/fallback,
+  kiểm tra refit và checkpoint. Suite toàn repo đạt 402 test trong 26.94 giây.
+  Ruff, kiểm tra lockfile và diff đều đạt. Pytest dùng basetemp riêng và
+  cache dưới artifacts trên Windows.
+- Trên hai fingerprint mục 4, fit riêng từng TrainBundle với default M03-B.
+  Ép X sang int64 trước XᵀX. Với mỗi ô ngoài đường chéo đạt m và
+  10Gᵢⱼ ≥ 3Gᵢᵢ, đối chiếu khóa (i,j) và cặp (Gᵢⱼ,Gᵢᵢ) với bảng luật đã
+  fit. Cả hai bộ khớp toàn bộ khóa và count. Số cặp phổ biến dưới đây
+  lấy từ tam giác trên của ma trận đối chứng.
+
+| Train | Cặp phổ biến đối chứng | Luật adapter | Đích | Luật khác đối chứng |
+|---|---:|---:|---:|---:|
+| Chính | 7678 | 9931 | 211 | 0 |
+| Dev70 | 7068 | 9218 | 201 | 0 |
+
+AI hỗ trợ triển khai và chạy kiểm tra. Chờ reviewer con người xác nhận
+thuật toán, ca kiểm thử và bằng chứng. Chưa kiểm chứng bộ ba trên ML-1M,
+chưa đo peak RSS, đăng ký runner, bổ sung NoRuleRate hay tuning.
+Đối chứng train-only này không sử dụng validation hoặc test ML-1M.
+
+## 15. M03-C · Kiểm chứng độc lập và các lỗi tái hiện trên v1
+
+M03-C đối chiếu kết quả khai thác bằng giao tập user, độc lập với FP-Tree.
+Ở s = 0.05, c = 0.30, kết quả trên đầu vào hợp lệ khớp bảng mục 16.
+Quá trình thử thay đổi dữ liệu sau fit và thử checkpoint bất thường phát
+hiện bốn lỗi dưới đây. Các ví dụ dùng basket mục 7, A–E có raw ID lần lượt
+101, 205, 308, 407, 509. Phim 612 không có positive.
+
+| ID | Mức độ | Hiện tượng v1 | Sửa trong C.1 và kết quả mong đợi |
+|---|---|---|---|
+| M03-C-01 | Cao | Hoán đổi C và D giữa AC và ABD trong CSR bên ngoài sau fit làm điểm B của user 40 đổi từ 3/4 xuống 5/7 | Sao chép mapping và CSR, tự tính popularity, giữ các mảng chỉ đọc. Sau fit hoặc load điểm vẫn 3/4, kể cả sau lưu lại |
+| M03-C-02 | Cao | Loader chấp nhận raw ID dịch 1000 đơn vị hoặc lịch sử thay đổi giữ nguyên tổng từng cột và metadata | Đối chiếu fingerprint thực của mapping và CSR trước khi đọc NPZ. Dữ liệu khác bị từ chối |
+| M03-C-03 | Cao | Sửa cả hai hướng AB từ 5 lên 6 ở L = 2 rồi cập nhật checksum làm điểm B tăng từ 5/7 lên 6/7 | Tính lại count từ lịch sử cho từng tập xuất hiện trong checkpoint. Từ chối sai lệch ở count hợp hoặc tiền đề |
+| M03-C-04 | Trung bình | Fit chấp nhận CSR có giá trị 0 được lưu, chỉ số âm, cột lặp hoặc activity sai | Kiểm tra trước fit và load. Refit lỗi vẫn giữ nguyên bản tốt |
+
+### Quy trình tái lập đối chứng train-only
+
+1. Nạp riêng từng TrainBundle ở mục 4. Từ các tọa độ khác 0 của positive
+   tạo bitset user cho mỗi phim. Tính count đơn và cặp theo mục 12.
+2. Với từng i, ghép các cặp ij và ik phổ biến có i < j < k. Khi jk cũng
+   phổ biến, đếm bit bật trong giao ba tập user. Giữ nếu đạt m. Mọi bộ ba
+   đủ support đều có ba cặp phổ biến nên cách duyệt này bao phủ đầy đủ.
+3. Cho L lần lượt bằng 2 và 3. Với từng tập S dài 2 đến L và từng đích j,
+   kiểm tra 10n(S) ≥ 3n(S ∖ {j}). So toàn bộ ánh xạ (vế trái, đích) tới
+   (count hợp, count tiền đề) với các hàng luật đã fit. So cả hai chiều
+   để phát hiện luật thừa và thiếu.
+4. Mỗi protocol khởi tạo lại NumPy default_rng(42), lấy 32 hàng khác nhau
+   không rỗng từ danh sách chỉ số tăng dần, không hoàn lại. Lấy mọi phim
+   train trừ các phim có rating train bất kỳ của hàng. Quét toàn bộ luật
+   đối chứng, lấy max theo đích, so chính xác cả khóa và điểm với adapter.
+5. Save vào thư mục tạm, load với train tương ứng. So lại mapping điểm
+   khi đảo candidate trên cả bản fit và bản load. Xóa checkpoint tạm sau
+   khi hoàn thành. Không dùng cohort hay nhãn held-out cho phép thử này.
+
+## 16. M03-C.1 · Trạng thái sau sửa
+
+### Dữ liệu đầu vào và checkpoint
+
+Adapter dùng chung bước kiểm tra và sao chép ở fit và load. CSR phải đúng
+shape, uint8, chỉ chứa 1, indptr hợp lệ, chỉ số trong miền, tăng nghiêm
+ngặt từng hàng. Tạo lại CSR để tránh tin vào cờ canonical đã cache. Kiểm
+tra cả user_positive_count và item_positive_count int64 từ ma trận thực.
+State chỉ giữ bản sao dữ liệu cần thiết cùng metadata và chỉ mục luật.
+
+**Checkpoint v2 yêu cầu fit và save lại nếu còn artifact M03-B v1.**
+Khi tích hợp E01 ở M03-D, dùng model ID `fpgrowth` và version `"2"`.
+Giữ nguyên sidecar D04 và kiểm tra checksum. Sau kiểm tra sidecar, kiểm
+tra snapshot rồi so `input_fingerprint` trong `fpgrowth.json` trước khi
+đọc `rules.npz`. Dùng array_fingerprint của dự án trên hai trục raw ID,
+shape, indptr, indices và data. Chuẩn hóa shape và hai mảng chỉ số sang
+int64 để cùng dữ liệu trên hai độ rộng chỉ số có cùng định danh.
+
+| Train | input_fingerprint của adapter v2 |
+|---|---|
+| Chính | `b88f18506edfc61b1cd925dc4ed4c359c83db0218f6119bb01d2806a67beaeed` |
+| Dev70 | `847843649c057c48f1747fe5c8399deeebf0c7b363281911912158e8372c79f3` |
+
+Loader dựng bitset user tạm thời cho các phim đủ support. Mỗi tập khác
+nhau chỉ cần kiểm tra giao một lần, các lần sau phải có cùng count. Bước
+này xác minh các luật được lưu. Nếu thay đổi đồng thời bảng, số dòng và
+checksum, việc chứng minh không thiếu luật cần đối chứng đầy đủ như mục 15.
+Checksum không xác thực người tạo artifact. Cần đo thêm peak RSS khi load
+ở các ngưỡng thấp trong M03-D.
+
+### Kết quả chạy lại sau sửa
+
+| Train | m | Phim / cặp / bộ ba phổ biến theo đối chứng |
+|---|---:|---:|
+| Chính | 270 | 501 / 7678 / 23752 |
+| Dev70 | 244 | 487 / 7068 / 20522 |
+
+| Train | L | Luật đối chứng | Luật adapter | Đích phân biệt | Điểm có hỗ trợ trên 32 hàng | Sai khác luật hoặc điểm |
+|---|---:|---:|---:|---:|---:|---:|
+| Chính | 2 | 9931 | 9931 | 211 | 2769 | 0 |
+| Chính | 3 | 78801 | 78801 | 216 | 3198 | 0 |
+| Dev70 | 2 | 9218 | 9218 | 201 | 2558 | 0 |
+| Dev70 | 3 | 68924 | 68924 | 208 | 2835 | 0 |
+
+Tổng 11360 điểm có hỗ trợ trên 128 lượt chấm. Hai L dùng lại cùng 32 hàng
+trong từng protocol. Chưa đánh giá NDCG, Coverage hoặc hiệu năng.
+
+- 25 ca hồi quy mới thất bại trên v1, 51 test cũ đạt. Sau sửa thêm bốn
+  ca về version, độ rộng chỉ số, đảo hàng và nhân đôi giao dịch. Toàn bộ
+  80 test FP-Growth và 431 test repository đạt. Ruff check, Ruff format
+  trên hai file Python M03 và uv lock --check đều đạt.
+- Kiểm tra bổ sung ngoài pytest với 25 seed 101–125, mỗi seed sinh 20
+  basket trên sáu phim bằng default_rng, xác suất chọn từng phim 0.5.
+  Cả hai L khớp vét cạn ở s = 0.15, c = 0.40 (50 ca). Ở s = 0.30,
+  c = 0.60, 100 ca đảo hàng hoặc nhân đôi giữ nguyên số luật và điểm
+  của user tương ứng.
+- AI hỗ trợ rà soát, sửa và chạy kiểm tra. Reviewer con người chưa xác nhận.
+  Phạm vi C.1 không thay đổi D04, E01 hoặc model của TV1. Tích hợp runner,
+  NoRuleRate, đo tài nguyên và chọn cấu hình trên validation thuộc M03-D.
