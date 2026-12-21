@@ -1,20 +1,23 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái:** D01–D04 đã được TV1 phê duyệt kỹ thuật. D05 Data Foundation handover chờ independent review và nghiệm thu PR. Chưa huấn luyện và chưa có kết quả benchmark model. Các quyết định được chốt và các giả định cần kiểm chứng được phân biệt tại [Decision log](docs/12_decisions.md).
+**Trạng thái** — D01–D04 đã được TV1 phê duyệt kỹ thuật, D05 Data Foundation đã merge qua PR #1. Adapter M01 Most Popular và M02 ItemCF đã merge qua PR #2 và #4. Phạm vi benchmark tám model được TV1 duyệt tại M07-A.2 (D014). Hiện có 3/8 adapter đã triển khai (UserCF chờ TV1 merge review), E01 evaluator chưa merge và benchmark ranking chính thức chưa hoàn thành. Xem [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
-Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh sáu phương pháp với Most Popular dưới cùng giao thức.
+Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh bảy phương pháp với Most Popular dưới cùng giao thức, trong đó UserCF và ItemCF đối chiếu hai cách khai thác neighborhood trên positive train.
 
-| ID | Phương pháp | Chủ trì |
-|---|---|---|
-| pop | Most Popular (baseline) | TV1 |
-| itemcf | Item-based CF | TV1 |
-| content | Content-based Filtering | TV1 |
-| fpgrowth | Association Rules / FP-Growth | TV2 |
-| ease | EASE | TV2 |
-| bpr | BPR-MF | TV3 |
-| lightgcn | LightGCN | TV3 |
+| ID | Task | Phương pháp | Chủ trì | Trạng thái adapter |
+|---|---|---|---|---|
+| pop | M01 | Most Popular (baseline) | TV1 | Đã triển khai |
+| itemcf | M02 | Item-based CF | TV1 | Đã triển khai |
+| content | M02 | Content-based Filtering | TV1 | Kế hoạch |
+| fpgrowth | M03 | Association Rules / FP-Growth | TV2 | Kế hoạch |
+| ease | M04 | EASE | TV2 | Kế hoạch |
+| bpr | M05 | BPR-MF | TV3 | Kế hoạch |
+| lightgcn | M06 | LightGCN | TV3 | Kế hoạch |
+| usercf | M07 | User-based CF | TV1 | M07-E release candidate |
+
+Danh sách trong `configs/experiments/ml1m_benchmark.json` là phạm vi benchmark dự kiến. Adapter UserCF đã được kiểm chứng trên D04, chờ đăng ký thực thi sau khi E01 được chấp nhận. [Thiết kế UserCF](docs/methods/usercf.md)
 
 ## Bắt đầu
 Python 3.12, Git, uv (khuyến nghị). Cài nền tảng và chạy kiểm thử contract:
@@ -55,7 +58,7 @@ Chạy sau khi D01 manifest hợp lệ. Lưu local dưới `data/processed/ml1m/
 
 ### D04 — Shared Data Contract
 
-Xem [contract, schema, ví dụ TV1/TV2/TV3 và review checklist](docs/15_shared_data_contract.md) và [báo cáo readiness](reports/d04_integration_readiness.md). Kiểm chứng 7 model input contracts trên train và validation của hai prepared bundles:
+Xem [contract, schema, ví dụ TV1/TV2/TV3 và review checklist](docs/15_shared_data_contract.md) và [báo cáo readiness](reports/d04_integration_readiness.md). Bộ kiểm chứng D04 cho bảy model input ban đầu trên train và validation của hai prepared bundles:
 
 ```bash
 uv run --locked --extra eda --extra pipeline python -m movie_rec.data.contract_check data/processed/ml1m/warm_topk_v1 data/processed/ml1m/warm_topk_dev70_v1
@@ -93,7 +96,7 @@ data/                    # raw/interim/processed: local, ignored
 docs/                    # đặc tả nghiên cứu, quyết định, nguồn
 src/movie_rec/           # package dùng chung
   data/                  # tải, validate, split, feature
-  models/                # 7 phương pháp (mỗi module độc lập)
+  models/                # 8 phương pháp theo kế hoạch (mỗi module độc lập)
   evaluation/            # candidates, metrics, runner
   experiments/           # orchestrator, manifest, reproducibility
   serving/               # inference & artifact load

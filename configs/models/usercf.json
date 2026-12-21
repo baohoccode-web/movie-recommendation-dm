@@ -1,0 +1,10 @@
+{
+  "id": "usercf",
+  "status": "proposed_pilot_defaults",
+  "params": {
+    "neighborhood_size": 50,
+    "shrinkage": 10,
+    "min_support": 1,
+    "block_size": 256
+  }
+}
