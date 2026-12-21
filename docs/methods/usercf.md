@@ -1772,3 +1772,38 @@ AI assisted with the release review, contract-test separation, documentation
 and validation commands. TV1 approved the stage transition. Independent
 human verification of the final diff, math, test evidence and release decision
 remains with TV1.
+
+## S01 — Checkpoint simplification
+
+UserCF now writes the three v1 checkpoint files directly into a new or empty
+directory, with exclusive creation and `parameters.json` last. An interrupted
+save may leave a partial directory. Retry in a fresh directory. Loading uses
+the D04 metadata check, file checksums and `np.load(..., allow_pickle=False)`,
+then validates and restores the CSR. It no longer recalculates retained-edge
+weights, reparses metadata or snapshots archive bytes for concurrent file
+replacement. Load accepts filesystem links subject to the same compatibility
+and integrity checks. Completed checkpoint files are expected to stay unchanged
+during loading.
+
+The v1 layout, model version, configuration fingerprint, file checksums and
+train-input fingerprint are retained for compatibility and independent
+`UserCF.load()` calls, including detection of accidental edits, mixed files and
+stale in-memory mappings or positive history. CSR shape, dtypes, canonical
+structure, finite positive weights, diagonal, degree and minimum train activity
+constraints remain checked. E01 still verifies its own run inventory and frozen
+configuration. Deliberate semantic alterations with recomputed checksums are
+outside this load workflow. The fitting algorithm and score/ranking behavior
+are unchanged. The benchmark script no longer times the removed edge check.
+Historical M07 evidence above refers to the original implementation.
+
+Verification on Python 3.12 used the four `test_usercf*.py` unit modules and
+`test_usercf_e01.py`, `test_e01_adapters.py`, `test_evaluator.py` integration
+modules (156 passed, one pytest cache permission warning). Ruff passed.
+On synthetic train inputs, default, nondefault and empty-neighborhood
+configurations gave identical CSR buffers, 72 exact score comparisons, 72
+ranking comparisons and 12 shared-fallback comparisons, including loading
+old v1 checkpoints with the new loader and new checkpoints with the old loader.
+`usercf.py` decreased from 387 to 343 lines. AI assisted with implementation
+and local checks. Human review remains with TV1. The full regression suite and
+historical train benchmarks were deferred as planned. No real test labels were
+accessed.
