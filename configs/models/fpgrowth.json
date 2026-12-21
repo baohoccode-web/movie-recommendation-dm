@@ -2,8 +2,8 @@
   "id": "fpgrowth",
   "status": "proposed_pilot_defaults",
   "params": {
-    "min_support": 0.02,
+    "min_support": 0.05,
     "min_confidence": 0.3,
-    "max_len": 3
+    "max_len": 2
   }
 }
