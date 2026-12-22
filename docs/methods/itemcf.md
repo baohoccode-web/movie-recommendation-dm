@@ -804,3 +804,27 @@ eligible cohort thật và partition được ủy quyền. Smoke này chỉ xá
   cập nhật tài liệu. TV1 đã chấp thuận M02-D; human review M02-E, công thức, smoke
   và evidence release trong PR còn chờ TV1. Full E01 registry/runner, tuning,
   ranking-quality benchmark và pilot ML-20M vẫn chưa thực hiện trong M02.
+
+## S02 — Đơn giản hóa checkpoint
+
+Theo quyết định S01, ItemCF ghi trực tiếp ba file checkpoint vào thư mục mới hoặc
+rỗng, tạo file độc quyền và ghi `parameters.json` cuối. Bỏ thư mục staging và
+bước sao chép trung gian. Save gián đoạn có thể để lại thư mục chưa hoàn chỉnh,
+loader sẽ từ chối và caller cần retry bằng thư mục mới.
+
+Giữ nguyên loader, model version `2` và format `1`. Metadata D04 xác minh model
+và bundle, checksum của matrix và metadata gắn các file với manifest, fingerprint
+manifest bảo vệ cấu hình, fingerprint input xác minh mapping và positive history
+thực tế. Giữ kiểm tra CSR, `allow_pickle=False` và toàn bộ integrity/freeze của E01.
+Thuật toán, tham số mặc định, train-only fit, score và shared fallback giữ nguyên.
+
+Kiểm chứng trên Python 3.12 với hai module `test_itemcf*.py` và ba module tích hợp
+`test_e01_adapters.py`, `test_evaluator.py`, `test_usercf_e01.py`: 117 passed.
+Ruff và git diff --check đạt. Dùng fixture toy có sẵn với cấu hình mặc định,
+cấu hình tùy chỉnh và train không có positive, đối chiếu với commit S01
+`58242158e2e2d1301d7dee05ebcc8a0b3fa2ed20`. CSR giống hệt, 168 so sánh score,
+168 so sánh ranking và 16 so sánh shared wrapper (8 có fallback) đều khớp chính
+xác, bao gồm nạp checkpoint cũ bằng loader mới và chiều ngược lại. `itemcf.py`
+giảm từ 320 xuống 308 dòng. Evidence M02 phía trên thuộc triển khai lịch sử.
+AI hỗ trợ sửa code và kiểm chứng local, TV1 cần review độc lập. Chưa chạy full
+regression, benchmark lịch sử hay ML-20M. Không truy cập nhãn test thật.
