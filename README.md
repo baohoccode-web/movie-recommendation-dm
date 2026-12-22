@@ -35,17 +35,16 @@ uv run python -m movie_rec.data
 
 Xem [hướng dẫn và báo cáo D01](docs/03_datasets.md#d01--tải-và-xác-minh-movielens-1m). Chốt dependency model sau spike CPU/CUDA trên máy nhóm. Nếu chưa có uv, xem [setup](docs/09_setup.md).
 
-Sau khi D01 đã được xác minh, có thể khảo sát lại EDA vào thư mục local riêng bằng extra `eda`. Các report D02 đã review là evidence đầu vào cố định của D03:
+Sau khi D01 đã được xác minh, có thể chạy EDA bằng extra `eda`. CLI kiểm chứng dữ liệu, tính thống kê mô tả và train, khảo sát tính khả thi của split và tạo biểu đồ. Lưu kết quả mới vào thư mục local riêng vì các report D02 đã review là evidence đầu vào cố định của D03.
 
 ```bash
 uv sync --locked --group dev --extra eda --extra pipeline
 uv run --extra eda python -m movie_rec.data.eda_cli --output artifacts/d02_replay
-uv run --extra eda --extra pipeline pytest
 ```
 
 Xem [báo cáo D02](reports/d02_ml1m.md), [thống kê JSON](reports/d02_ml1m_summary.json) và [notebook](notebooks/ml1m_d02.ipynb). Kết quả EDA mô tả dữ liệu và khảo sát tính khả thi của protocol đang đề xuất. Chưa có benchmark model hoặc split chính thức.
 
-[D02 final review & protocol readiness](reports/d02_protocol_readiness.md) phân tích tính đại diện của warm validation cohort, các lý do loại user và cutoff sensitivity trong development. Để tái lập đúng provenance D02, dùng branch/commit D02; trên D03 lưu các lần kiểm chứng bổ sung vào thư mục `artifacts/`, ví dụ `uv run --locked --extra eda python -m movie_rec.data.eda_readiness --output artifacts/d02_replay/readiness.json`.
+[D02 final review & protocol readiness](reports/d02_protocol_readiness.md) phân tích tính đại diện của warm validation cohort, lý do loại user và cutoff sensitivity trong development. Đây là bước kiểm chứng lịch sử tùy chọn, thực thi riêng bằng `eda_readiness` (gồm kiểm tra toán học độc lập). CLI EDA hoặc notebook đều tạo được kết quả khảo sát. Khi cần tái lập provenance, dùng branch/commit D02. Lệnh `uv run --locked --extra eda python -m movie_rec.data.eda_readiness --output artifacts/d02_replay/readiness.json` đối chiếu với summary D02 trong `reports/`. D03 dùng lại evidence đã duyệt. Xem [phụ thuộc D03](docs/05_data_pipeline.md#d02-evidence-dependency-s03).
 
 ### D03 — Prepare shared data
 

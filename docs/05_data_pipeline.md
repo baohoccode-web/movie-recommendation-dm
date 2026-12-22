@@ -20,6 +20,38 @@ uv run --locked --extra eda --extra pipeline pytest
 
 `prepare.py` tái sử dụng loader D01/D02 và `global_temporal_split` đã audit, tính lại cutoff và đối chiếu D02 readiness trước ghi. `preparation.py` tạo train mapping/CSR, normalize train metadata, content profiles và các evaluation partitions. `prepared_io.py` ghi staging cùng filesystem, kiểm tra manifest + file SHA-256 rồi publish. Nếu bundle tồn tại, tái tạo trong staging, so fingerprint và kiểm chứng file hiện có. Identical bundle được dùng lại, incompatible/corrupt bundle trả lỗi và bảo toàn thư mục. Có thể chọn `--output-root` khác để kiểm tra tái lập độc lập.
 
+### D02 evidence dependency (S03)
+
+`eda_cli.run_eda()` đã độc lập với `eda_readiness.run_review()` và `verify_math()`.
+Quy trình EDA thông thường giữ nguyên xác minh D01, thống kê, biểu đồ và phân tích
+feasibility/cohort. `run_review()` thực hiện audit mở rộng gồm đối chiếu raw rows,
+kiểm chứng toán học độc lập, profile cohort và nghiên cứu cutoff sensitivity khi
+cần tái lập evidence. S03 giữ nguyên các module vì quy trình đã được tách sẵn.
+D03 hiện có hai phụ thuộc trực tiếp vào audit.
+
+- `prepare._check_audit()` đọc `reports/d02_ml1m_summary.json` và
+  `reports/d02_protocol_readiness.json`. Nó so SHA-256 summary với readiness,
+  đối chiếu source inventory/archive hash D01, protocol snapshot (trừ `status`),
+  cutoff và số event. Primary đối chiếu thêm positive pairs và số user/item
+  zero-positive. Dev70 dùng dòng sensitivity 70% và development horizon.
+  Cả hai đối chiếu train catalog, positive users, cold counts, eligible users,
+  relevant pairs và candidate totals. Manifest ghi hash cả hai file evidence.
+- `preparation.build_evaluation()` gọi `eda_readiness.cohort_audit()` cho mỗi
+  partition, so số eligible users, relevant pairs và candidate totals với CSR,
+  đồng thời lấy một số thống kê cohort. Hàm này dùng `eda_math_audit.distribution()`.
+  D03 cũng lưu hash source của các module readiness/math audit trong manifest.
+
+S04 cần xem xét các phụ thuộc trên. Hiện tại dùng nguyên hai JSON evidence đã
+duyệt để prepare. Chỉ định `--output` trong `artifacts/` khi chạy EDA replay hoặc
+readiness vì cả hai CLI mặc định ghi vào `reports/`. Quy tắc threshold, cutoff,
+cohort, train-only và lọc prior ratings tiếp tục áp dụng theo protocol đã phê duyệt.
+
+Kiểm chứng S03 trên Python 3.12 gồm `test_eda.py`, `test_eda_readiness.py` và
+`test_eda_smoke.py` (19 passed), hai CLI `--help`, Ruff và git diff --check đều đạt.
+Smoke sử dụng archive toy và tạo đủ JSON, 10 figures. AI hỗ trợ phân tích phụ thuộc
+và cập nhật hướng dẫn, TV1 review độc lập. Không chạy lại audit ML1M, full regression
+hoặc đọc nhãn test thật.
+
 ```text
 data/processed/ml1m/<protocol_id>/
   manifest.json
