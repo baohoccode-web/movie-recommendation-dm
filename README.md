@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái** — D01–D04 đã được TV1 phê duyệt kỹ thuật, D05 Data Foundation đã merge qua PR #1. Adapter M01 Most Popular, M02 ItemCF và M07 UserCF đã merge qua PR #2, #4 và #5. M02 Content đã merge qua PR #7. Phạm vi benchmark tám model được TV1 duyệt tại M07-A.2 (D014). E01 đã tích hợp 5/8 adapter trên nhánh M04, benchmark ranking chính thức chưa hoàn thành. Xem [Decision log](docs/12_decisions.md).
+**Trạng thái** — D01–D04 đã được TV1 phê duyệt kỹ thuật, D05 Data Foundation đã merge qua PR #1. Adapter M01 Most Popular, M02 ItemCF và M07 UserCF đã merge qua PR #2, #4 và #5. M02 Content đã merge qua PR #7. Phạm vi benchmark tám model được TV1 duyệt tại M07-A.2 (D014). E01 đã tích hợp 6/8 adapter trên nhánh M04, benchmark ranking chính thức chưa hoàn thành. Xem [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh bảy phương pháp với Most Popular dưới cùng giao thức, trong đó UserCF và ItemCF đối chiếu hai cách khai thác neighborhood trên positive train.
@@ -11,13 +11,13 @@ Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên l
 | pop | M01 | Most Popular (baseline) | TV1 | Đã triển khai |
 | itemcf | M02 | Item-based CF | TV1 | Đã triển khai |
 | content | M02 | Content-based Filtering | TV1 | Đã triển khai |
-| fpgrowth | M03 | Association Rules / FP-Growth | TV2 | Chờ review PR #8 |
+| fpgrowth | M03 | Association Rules / FP-Growth | TV2 | [FP-Growth v2](docs/methods/fpgrowth.md), đã merge qua PR #8 |
 | ease | M04 | EASE | TV2 | [EASE v1 và bàn giao M04-D.1](docs/methods/ease.md), chờ review |
 | bpr | M05 | BPR-MF | TV3 | Kế hoạch |
 | lightgcn | M06 | LightGCN | TV3 | Kế hoạch |
 | usercf | M07 | User-based CF | TV1 | Đã triển khai |
 
-Danh sách trong `configs/experiments/ml1m_benchmark.json` là phạm vi benchmark dự kiến. [E01](docs/methods/e01.md) đăng ký thực thi POP, ItemCF, Content, EASE và UserCF trên D04. [Content và evidence bàn giao](docs/methods/content.md) · [Thiết kế UserCF](docs/methods/usercf.md)
+Danh sách trong `configs/experiments/ml1m_benchmark.json` là phạm vi benchmark dự kiến. [E01](docs/methods/e01.md) đăng ký thực thi POP, ItemCF, Content, FP-Growth, EASE và UserCF trên D04. [Content và evidence bàn giao](docs/methods/content.md) · [Thiết kế UserCF](docs/methods/usercf.md)
 
 ## Bắt đầu
 Python 3.12, Git, uv (khuyến nghị). Cài nền tảng và chạy kiểm thử contract:

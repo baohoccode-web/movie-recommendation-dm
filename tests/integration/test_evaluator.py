@@ -82,6 +82,54 @@ def test_single_full_ranking_and_fallback_prefixes(data):
     assert rows[3]["macro"]["precision"] == 0.5
 
 
+@pytest.mark.parametrize(("supports", "no_rule"), [((0, 10), 1), ((5, 5), 0), ((0, 0), 2)])
+@pytest.mark.parametrize("ks", [(5,), (10,), (20,), (5, 10, 20)])
+def test_fp_no_rule_counts_users_once_across_cutoffs(data, supports, no_rule, ks):
+    items = list(range(100, 111))
+
+    def events(rows):
+        return pd.DataFrame(
+            rows, columns=["user_id", "item_id", "rating", "timestamp"], dtype="int64"
+        )
+
+    frames = {
+        "train": events([(10, 100, 5, 1), (20, 100, 5, 1)]
+                        + [(30, item, 5, 2) for item in items[1:]]),
+        "validation": events([(10, 101, 5, 3), (20, 102, 5, 3)]),
+        "test": events([(10, 103, 5, 4)]),
+    }
+    movies = pd.DataFrame({"item_id": items, "title": "Toy", "genres": "Action"})
+    train, parts = build_bundles(frames, movies, 4, list(ks))
+    meta = replace(data[0].metadata, processed_fingerprint="toy-supports")
+    identity = {
+        "metadata": meta,
+        "dataset_id": meta.dataset_id,
+        "protocol_id": meta.protocol_id,
+        "processed_fingerprint": meta.processed_fingerprint,
+    }
+    train = replace(train, **identity)
+    val = replace(parts["validation"], **identity)
+    calls = []
+    counts = dict(zip((10, 20), supports, strict=True))
+
+    class ControlledScores:
+        model_metadata = ModelArtifactMetadata.from_train("fpgrowth", "2", train)
+
+        def score(self, user_id, candidate_ids):
+            calls.append(user_id)
+            assert tuple(candidate_ids) == tuple(items[1:])
+            return dict.fromkeys(candidate_ids[:counts[user_id]], 1.0)
+
+    report = evaluate(train, val, ControlledScores(), ks=ks)
+    assert calls == [10, 20]
+    assert report["model_diagnostics"] == {
+        "no_rule_user_count": no_rule, "users_evaluated": 2, "no_rule_rate": no_rule / 2,
+    }
+    for row in report["by_k"].values():
+        assert row["diagnostics"]["supported_candidate_count"] == sum(supports)
+        assert "no_rule_rate" not in row["diagnostics"]
+
+
 def test_baseline_novelty_and_lock(data):
     train, val, test = data
     pop = MostPopular()

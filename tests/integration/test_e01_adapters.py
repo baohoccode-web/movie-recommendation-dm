@@ -63,7 +63,7 @@ def prepared(tmp_path):
 
 @pytest.mark.parametrize(("model_id", "version", "validation_fallback"), [
     ("pop", "1", 0), ("itemcf", "2", 1), ("content", "1", 0), ("usercf", "1", 1),
-    ("ease", "1", 1),
+    ("fpgrowth", "2", 1), ("ease", "1", 1),
 ])
 def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fallback):
     root = tmp_path / "runs"
@@ -72,7 +72,7 @@ def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fal
         "pop", "itemcf", "content", "fpgrowth", "ease", "bpr", "lightgcn", "usercf",
     ]
     assert benchmark["novelty_alpha"] == 1
-    assert set(runner.MODELS) == {"pop", "itemcf", "content", "usercf", "ease"}
+    assert set(runner.MODELS) == {"pop", "itemcf", "content", "fpgrowth", "usercf", "ease"}
     adapter, registered_version = runner.MODELS[model_id]
     assert registered_version == version
 
@@ -97,6 +97,13 @@ def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fal
 
     report = runner.read(directory / "metrics.json")
     per_user = pd.read_parquet(directory / "per_user.parquet")
+    assert list(per_user) == ["user_id", "k", "precision", "recall", "ndcg", "novelty"]
+    if model_id == "fpgrowth":
+        assert report["model_diagnostics"] == {
+            "no_rule_user_count": 0, "users_evaluated": 1, "no_rule_rate": 0.0,
+        }
+    else:
+        assert "model_diagnostics" not in report
     assert set(per_user.user_id) == {10}
     assert len(per_user) == 3
     for k in (5, 10, 20):
@@ -118,6 +125,11 @@ def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fal
     assert manifest["timing"]["fit_seconds"] is None
     assert manifest["timing"]["checkpoint_load_seconds"] >= 0
     report = runner.read(test_run / "metrics.json")
+    if model_id == "fpgrowth":
+        # The only rule target (300) is now seen in validation.
+        assert report["model_diagnostics"] == {
+            "no_rule_user_count": 1, "users_evaluated": 1, "no_rule_rate": 1.0,
+        }
     for k in (5, 10, 20):
         row = report["by_k"][str(k)]
         assert row["macro"] == pytest.approx({
@@ -224,3 +236,49 @@ def test_corrupt_ease_payload_blocks_freeze_with_matching_hashes(prepared, tmp_p
     with pytest.raises(ValueError, match="EASE checkpoint"):
         runner.freeze(directory)
     assert not (directory / "frozen.json").exists()
+
+
+@pytest.mark.parametrize("change", [
+    None, {"no_rule_user_count": False}, {"no_rule_user_count": -1, "no_rule_rate": -1},
+    {"no_rule_user_count": 2, "no_rule_rate": 2}, {"users_evaluated": True},
+    {"users_evaluated": 2}, {"no_rule_rate": False}, {"no_rule_rate": 0.5},
+])
+def test_fp_rejects_invalid_diagnostics_even_with_updated_inventory(prepared, tmp_path, change):
+    directory = runner.run(prepared, "fpgrowth", root=tmp_path / "runs")
+    path = directory / "metrics.json"
+    report = runner.read(path)
+    if change is None:
+        del report["model_diagnostics"]
+    else:
+        report["model_diagnostics"].update(change)
+    path.write_text(json.dumps(report), encoding="utf-8")
+    manifest = runner.read(directory / "manifest.json")
+    manifest["files"] = runner.inventory(directory)
+    (directory / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="NoRuleRate"):
+        runner.freeze(directory)
+    assert not (directory / "frozen.json").exists()
+
+
+@pytest.mark.parametrize("name", ["fpgrowth.json", "rules.npz"])
+def test_fp_requires_checkpoint_files(prepared, tmp_path, name):
+    directory = runner.run(prepared, "fpgrowth", root=tmp_path / "runs")
+    manifest = runner.read(directory / "manifest.json")
+    del manifest["files"][f"checkpoint/{name}"]
+    with pytest.raises(ValueError, match="Incomplete"):
+        runner.verify_evidence(directory, manifest, runner.read(directory / "config.json"))
+
+
+@pytest.mark.parametrize(("field", "wrong"), [
+    ("version", "1"), ("params", {}), ("sha256", "0" * 64),
+])
+def test_fp_rejects_mismatched_sidecar(prepared, tmp_path, field, wrong):
+    directory = runner.run(prepared, "fpgrowth", root=tmp_path / "runs")
+    path = directory / "checkpoint/fpgrowth.json"
+    checkpoint = runner.read(path)
+    checkpoint[field] = wrong
+    path.write_text(json.dumps(checkpoint), encoding="utf-8")
+    manifest = runner.read(directory / "manifest.json")
+    manifest["files"] = runner.inventory(directory)
+    with pytest.raises(ValueError, match="FP-Growth checkpoint"):
+        runner.verify_evidence(directory, manifest, runner.read(directory / "config.json"))

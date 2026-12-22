@@ -504,7 +504,8 @@ Reviewer con người cần xác nhận fixture và kết quả đối chứng.
 ## 21. Bàn giao M04-D.1
 
 TV2 đề nghị review EASE v1 trên `feat/m04-ease`, xuất phát từ main
-`86da8b8`. E01 đăng ký adapter và kiểm tra checkpoint trước freeze.
+`86da8b8`. Sau khi đồng bộ PR #8, E01 đăng ký 6/8 adapter, gồm FP-Growth v2 và EASE v1.
+E01 kiểm tra checkpoint trước freeze.
 M04 dùng nguyên split, candidate, fallback, metric và schema Parquet của D04/E01.
 
 | Nội dung reviewer cần kiểm tra | Bằng chứng | Mục |

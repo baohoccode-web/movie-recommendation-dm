@@ -22,11 +22,43 @@ REQUIRED = {
 }
 
 
+def _verify_no_rule_rate(report: dict, count: int) -> None:
+    diagnostic = report.get("model_diagnostics")
+    if not isinstance(diagnostic, dict) or not diagnostic:
+        raise ValueError("Missing NoRuleRate diagnostics")
+    numerator = diagnostic.get("no_rule_user_count")
+    denominator = diagnostic.get("users_evaluated")
+    rate = diagnostic.get("no_rule_rate")
+    if (
+        type(numerator) is not int
+        or type(denominator) is not int
+        or denominator != count
+        or not 0 <= numerator <= denominator
+        or type(rate) not in (float, int)
+        or rate != numerator / denominator
+    ):
+        raise ValueError("Inconsistent NoRuleRate diagnostics")
+
+
 def verify_evidence(directory: Path, manifest: dict, config: dict) -> None:
     files = set(manifest["files"])
     model_id = config["model"]["id"]
-    if not REQUIRED <= files or (model_id == "pop" and "checkpoint/pop_counts.json" not in files):
+    extra = {
+        "pop": {"checkpoint/pop_counts.json"},
+        "fpgrowth": {"checkpoint/fpgrowth.json", "checkpoint/rules.npz"},
+    }
+    required = REQUIRED | extra.get(model_id, set())
+    if not required <= files:
         raise ValueError("Incomplete validation evidence")
+    if model_id == "fpgrowth":
+        checkpoint = read(directory / "checkpoint/fpgrowth.json")
+        if (
+            not isinstance(checkpoint, dict)
+            or checkpoint.get("version") != config["version"]
+            or checkpoint.get("params") != config["model"]["params"]
+            or checkpoint.get("sha256") != manifest["files"]["checkpoint/rules.npz"]
+        ):
+            raise ValueError("FP-Growth checkpoint disagrees with validation run")
     data = BundleMetadata(**config["data"])
     report = read(directory / "metrics.json")
     if model_id == "ease":
@@ -87,6 +119,8 @@ def verify_evidence(directory: Path, manifest: dict, config: dict) -> None:
         or frame.duplicated(["user_id", "k"]).any()
     ):
         raise ValueError("Incomplete or duplicate validation cohort")
+    if model_id == "fpgrowth":
+        _verify_no_rule_rate(report, count)
     for k in ks:
         row = report["by_k"][str(k)]
         diagnostics = row["diagnostics"]
