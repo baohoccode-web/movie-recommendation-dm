@@ -40,11 +40,13 @@ def test_preflight(bench):
 
 def test_timeout_stops_child(bench, tmp_path, monkeypatch):
     monkeypatch.setattr(bench, "stop_reason", lambda *args: "timeout")
-    with pytest.raises(RuntimeError, match="timeout"):
+    with pytest.raises(RuntimeError, match="timeout") as error:
         bench.guarded([sys.executable, "-c", "import time; time.sleep(20)"], tmp_path)
+    assert error.value.observation["elapsed_s"] >= 0
+    assert "rss" in error.value.observation
 
 
-@pytest.mark.parametrize("mismatch", [True, False])
+@pytest.mark.parametrize("mismatch", [True, False, "timeout", "corrupt"])
 def test_audit_protocol_and_evidence(bench, tmp_path, monkeypatch, mismatch):
     import json
 
@@ -57,7 +59,12 @@ def test_audit_protocol_and_evidence(bench, tmp_path, monkeypatch, mismatch):
     (data / "evaluation").mkdir()
     output = tmp_path / "report.json"
 
+    directories = set()
+
     def fake_worker(command, root):
+        directory = Path(command[command.index("--progress-dir") + 1])
+        assert directory.parent == root and directory not in directories
+        directories.add(directory)
         bench.check_files(Path(command[2]))
         mode = command[command.index("--worker") + 1]
         s = int(command[command.index("--support") + 1])
@@ -67,6 +74,11 @@ def test_audit_protocol_and_evidence(bench, tmp_path, monkeypatch, mismatch):
             return {"counts": {f"{k}-{l}": {"rules": 1} for k, l in bench.GRID}}
         if mode == "fit":
             checkpoint.mkdir()
+            if mismatch in ("timeout", "corrupt"):
+                bench.Progress(directory)("mining", pairs=100, triples=42)
+                if mismatch == "corrupt":
+                    (directory / "phase.json").write_text("{")
+                raise RuntimeError("timeout")
         if mode == "load":
             assert checkpoint.is_dir()
         return {
@@ -82,7 +94,19 @@ def test_audit_protocol_and_evidence(bench, tmp_path, monkeypatch, mismatch):
         }
 
     monkeypatch.setattr(bench, "guarded", fake_worker)
-    if mismatch:
+    if mismatch == "corrupt":
+        with pytest.raises(RuntimeError, match="timeout"):
+            bench.audit(data, output)
+        report = json.loads(output.read_text())
+        assert "progress_error" in report and report["error"] == "timeout"
+    elif mismatch == "timeout":
+        with pytest.raises(RuntimeError, match="timeout"):
+            bench.audit(data, output)
+        report = json.loads(output.read_text())
+        assert report["last_progress"]["phase"] == "mining"
+        assert report["last_progress"]["triples"] == 42
+        assert report["active"] == ["fit", 5, 2]
+    elif mismatch:
         with pytest.raises(RuntimeError, match="mismatch"):
             bench.audit(data, output)
         assert json.loads(output.read_text())["active"] == ["load", 5, 2]
@@ -108,3 +132,80 @@ def test_tree_rss_includes_real_interpreter(bench, tmp_path):
         tmp_path,
     )
     assert record["worker_peak"] >= 24 * 1024**2
+
+
+def test_progress_keeps_phase_and_counts(bench, tmp_path):
+    import json
+
+    directory = tmp_path / "worker"
+    path = directory / "phase.json"
+    update = bench.Progress(directory)
+    update("root")
+    update("mining", pairs=12, triples=6)
+    info = json.loads(path.read_text())
+    assert info["phase"] == "mining"
+    assert info["pairs"] == 12 and info["triples"] == 6
+    assert info["seconds"]["root"] >= 0
+    assert info["rss"] > 0
+    update("rules", accepted=9)
+    assert json.loads(path.read_text())["triples"] == 6
+
+
+def test_no_progress_clobber(bench, tmp_path):
+    for name in ("phase.json", "phase.tmp"):
+        (tmp_path / name).write_text("prior")
+    update = bench.Progress(tmp_path)
+    update("mining")
+    assert "progress_error" in update.info
+    for name in ("phase.json", "phase.tmp"):
+        assert (tmp_path / name).read_text() == "prior"
+
+
+def test_progress_io_does_not_interrupt_fit(bench, tmp_path, monkeypatch):
+    update = bench.Progress(tmp_path / "worker")
+
+    def fail(*args):
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(Path, "replace", fail)
+    update("mining", pairs=15)
+    update("complete", accepted=4)
+    assert update.info["phase"] == "complete" and update.info["accepted"] == 4
+    assert "locked" in update.info["progress_error"]
+
+
+def test_worker_without_progress_dir_leaves_parent_untouched(bench, tmp_path, monkeypatch):
+    from movie_rec.data import prepared_io
+
+    directory = tmp_path / "data"
+    directory.mkdir()
+    for name in ("phase.json", "phase.tmp"):
+        (tmp_path / name).write_text("prior")
+    monkeypatch.setattr(bench, "check_files", lambda _: None)
+
+    def stop(_):
+        raise ValueError("test stop")
+
+    monkeypatch.setattr(prepared_io, "load_train_bundle", stop)
+    with pytest.raises(ValueError, match="test stop"):
+        bench.worker(directory, "fit", 5, 2, tmp_path / "checkpoint")
+    assert all((tmp_path / name).read_text() == "prior" for name in ("phase.json", "phase.tmp"))
+
+
+def test_independent_rule_digest(bench):
+    import hashlib
+    import struct
+
+    verify = importlib.import_module("verify_fpgrowth_benchmark")
+    # ABC, ABC, AB, C, empty
+    bits = [7, 7, 11]
+    singles, triples = verify.oracle(bits, 2)
+    expected = hashlib.sha256()
+    for i in range(3):
+        for j in range(3):
+            if i != j:
+                expected.update(struct.pack("<4q", i, j, 3 if 2 not in (i, j) else 2, 3))
+    assert singles == (6, expected.hexdigest())
+    for row in [(0, 1, 2, 2, 3), (0, 2, 1, 2, 2), (1, 2, 0, 2, 2)]:
+        expected.update(struct.pack("<5q", *row))
+    assert triples == (9, expected.hexdigest())

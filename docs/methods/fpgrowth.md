@@ -1,13 +1,14 @@
 # M03 · FP-Growth và luật kết hợp cho gợi ý phim Top-K
 
-**M03-D đợt 1 · Đo tài nguyên và độ tin cậy của adapter v2** · `feat/m03-fpgrowth` ·
+**M03-D.4.2 · Kiểm tra bằng chứng benchmark FP-Growth v2** · `feat/m03-fpgrowth` ·
 model ID `fpgrowth` · mốc đối chiếu `44268b8`.
 
 Mục tiêu là đo xem các phim thường được cùng một người đánh giá tích cực
 có giúp xếp hạng phim chưa đánh giá hay không. Cần tách đóng góp của luật
 khỏi phần danh sách do Most Popular bổ sung. Mục 1–13 ghi lại thiết kế và
 review trước khi code. Mục 14 ghi kết quả M03-B. Mục 15–16 ghi kết quả
-M03-C và thay đổi checkpoint v2. Mục 17 ghi benchmark kỹ thuật trên train.
+M03-C và thay đổi checkpoint v2. Mục 17 ghi baseline, mục 18 so sánh sau tối ưu
+và mục 19 ghi quy trình xác minh hai báo cáo.
 Chưa chạy validation.
 
 ## 1. Phạm vi và nguồn quyết định
@@ -884,3 +885,191 @@ Toàn repo đạt 446 test trong 21.99 s, Ruff check, kiểm tra format ba file
 Python đợt 1, uv lock --check và uv pip check đều đạt. AI hỗ trợ triển khai
 và đo. Cần reviewer độc lập xác nhận phương pháp và số liệu. Chưa sửa mã
 TV1 hoặc E01, chưa chạy validation, tuning hoặc test ML-1M.
+
+## 18. M03-D.4.1 · Đếm trực tiếp ở tầng cuối (A+B)
+
+Baseline local gồm `2cbaf7e` (kiểm tra độ tin cậy checkpoint) và
+`571f5d0` (benchmark và tài liệu đợt 1). Mục 17 giữ kết quả trước tối ưu.
+M03-D.4.1 chỉ đổi cách khai thác tầng cuối, thêm chẩn đoán và kiểm chứng.
+
+### Quyết định đã chốt với TV2
+
+| ID | Nội dung |
+|---|---|
+| OPT-01–03 | Giữ FP-Growth tự triển khai, cộng support có trọng số ngay trên đường cha khi chỉ còn một item được phép thêm, không tạo prefix trung gian ở tầng này |
+| OPT-04–05 | Giữ bảng count và chỉ mục luật hiện tại. Chỉ cân nhắc sinh luật ngay khi khai thác triple nếu chi phí còn vượt ngân sách |
+| OPT-06–08 | Bitset dùng cho đối chứng và kiểm tra checkpoint. Một tiến trình CPU tại một thời điểm, giữ format và model version 2 |
+| OPT-09–10 | Giữ giới hạn worker 900 s, 70% RAM khả dụng, dự phòng 2 GiB. Không thay đổi 12 ô tuning X01 |
+| OPT-11–12 | Ghi tiến độ theo pha, kiểm tra tương đương toán học, checkpoint và benchmark trước khi kết luận |
+
+### Vì sao không cần dựng cây cuối
+
+Với hậu tố P và item x đang xét, mỗi node v trong header x đại diện
+count[v] giao dịch có cùng đường cha trong cây điều kiện hiện tại.
+Nếu item i nằm trên đường cha đó thì cả count[v] giao dịch đóng góp cho
+P ∪ {x,i}. Vì basket không trùng item, mỗi đường chỉ cộng một lần cho i.
+Các node x chia giao dịch chứa x thành những nhóm rời nhau. Cộng trên
+mọi node cho đúng count của i trong cơ sở điều kiện của P ∪ {x}.
+
+Khi |P| + 2 = L, thao tác còn lại chỉ là kiểm tra count ≥ m. Không còn
+tập dài hơn cần khai thác, nên có thể bỏ danh sách prefix, bước chèn và
+cây con cuối cùng. Thứ tự phát vẫn là count tăng, item index giảm khi hòa,
+giống thứ tự đảo header. Khóa tập giữ thứ tự ID tăng. Khi còn hơn một tầng,
+vẫn dựng cây điều kiện và sắp theo count cục bộ như cũ.
+
+Với L = 2 chỉ tạo một cây gốc. Với L = 3 số cây giảm từ 1 + F₁ + F₂ xuống
+1 + F₁. Tại s = 0.01, giảm từ 172324 xuống 1555 lần dựng cây theo cấu trúc
+thuật toán. Vẫn phải đi qua các đường cha, lưu count tập phổ biến và tạo
+chỉ mục. Không suy ra tỷ lệ tăng tốc từ số cây. Không đổi Confidence,
+cách xếp hạng, lọc seen, fallback hoặc kiểm tra checkpoint.
+
+### Theo dõi và kiểm chứng
+
+- Observer riêng của benchmark ghi pha, thời gian tích lũy theo pha, RSS
+  tại lần cập nhật và count tổng hợp. Cập nhật khi chuyển pha hoặc tối đa
+  mỗi hai giây khi generator đi tới điểm báo tiến độ. Lưu file bằng thay
+  thế sau khi ghi xong. Nếu worker lỗi, báo cáo giữ `last_progress` gần nhất
+  khi có. RSS tại điểm này không đại diện peak RSS. Pha rules bao gồm
+  tạo luật và chèn vào index, sort_index gồm hoàn tất index và mapping.
+- Test so thứ tự và count với thuật toán dựng đủ cây ở 10 bộ basket có
+  trọng số × 4 ngưỡng × 2 độ dài. Chặn gọi paths ở tầng cuối để phát hiện
+  việc vô tình tái dựng cây. Kiểm tra prefix phân nhánh có tổng đúng m,
+  observer giữ nguyên luật và lỗi timeout lưu được thông tin.
+- Đối chứng lại mục 15 với Primary và Dev70 tại s = 0.05, c = 0.30,
+  L = 2 và 3. Mọi khóa, count và 11360 điểm mẫu khớp khi đảo candidate,
+  save và load. Chạy thêm seed 101–125 như mục 16, 50 ca vét cạn và
+  100 ca biến đổi đạt. Với 50 cặp (seed,L), bản `571f5d0` và bản mới
+  đọc được checkpoint v2 của nhau, khớp từng hàng luật và score mọi user toy.
+- [Công cụ đối chứng](../../scripts/verify_fpgrowth_benchmark.py) lấy giao
+  bitset từ positive train, không gọi FP-Tree. Với từng vế trái một hoặc
+  hai phim theo thứ tự chỉ số, xét đích có đủ cặp phổ biến, kiểm tra count
+  hợp và Confidence bằng số nguyên. Cập nhật SHA-256 lần lượt từng hàng
+  int64 little endian để tránh lưu đồng thời hàng triệu luật đối chứng.
+  So cả digest luật và số lượng. Tính điểm, thứ tự Top-20 và fallback độc
+  lập trên cùng mẫu 12 user như mục 17, đối chiếu hash kết quả. Kiểm tra
+  chữ ký các lượt fit và load với các lượt baseline có sẵn.
+
+Tái lập từ thư mục gốc, dùng đường dẫn output mới nếu run3 đã có. Run2
+là bằng chứng baseline local, không ghi đè file này.
+
+```powershell
+.venv/Scripts/python.exe -B scripts/benchmark_fpgrowth_train.py data/processed/ml1m/warm_topk_v1 --output artifacts/m03/performance/run3.json
+.venv/Scripts/python.exe -B scripts/verify_fpgrowth_benchmark.py data/processed/ml1m/warm_topk_v1 artifacts/m03/performance/run3.json artifacts/m03/performance/run2.json
+```
+
+### Kết quả run3 trên train ML-1M primary
+
+Cùng máy, fingerprint, checkpoint v2, c = 0.30, số lần lặp và ngân sách
+như mục 17. Với s = 0.05 lấy trung vị của 5 lượt cho L = 2, 3 lượt cho
+L = 3. Các ô khác chạy một lần. RSS là đỉnh lớn nhất trong pha. Tỷ số
+fit là thời gian run2 chia run3, không tính cho ô thiếu baseline hoàn chỉnh.
+
+| s | L | Luật | Fit trước (s) | Fit sau (s) | Tăng tốc | Load sau (s) | RSS fit / load sau (MiB) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0.05 | 2 | 9931 | 9.744 | 3.393 | 2.87× | 0.236 | 203.82 / 147.96 |
+| 0.02 | 2 | 48276 | 32.378 | 6.162 | 5.25× | 0.654 | 234.59 / 158.06 |
+| 0.01 | 2 | 100758 | 56.774 | 7.500 | 7.57× | 1.186 | 234.23 / 175.02 |
+| 0.05 | 3 | 78801 | 22.682 | 16.713 | 1.36× | 0.747 | 203.89 / 162.64 |
+| 0.02 | 3 | 1685569 | 243.319 | 95.850 | 2.54× | 14.519 | 353.56 / 536.67 |
+| 0.01 | 3 | 9241256 | Timeout worker | 283.757 | — | 78.795 | 1242.35 / 2122.20 |
+
+**Cấu hình từng timeout.** Worker fit hoàn tất sau 301.47 s gồm cả
+khởi động, nạp train, chữ ký kiểm tra và save. Worker load riêng mất
+86.22 s. Cả hai dưới 900 s. Fit dùng 282.33 s CPU. Đo theo pha cho thấy
+mining 247.42 s, sinh và chèn luật 32.89 s, hoàn tất chỉ mục 2.34 s.
+Khai thác 1554 tập đơn, 170769 cặp và 4182877 bộ ba. Save mất 7.89 s,
+đỉnh RSS 1482.13 MiB, checkpoint 351.79 MiB. Load là pha có RSS cao nhất,
+khoảng 2.07 GiB. Không dùng đỉnh của lượt timeout trước làm mốc so RAM.
+
+**Kiểm chứng.** 12 lượt fit/save và 12 lượt load thành công. Tất cả khớp
+digest luật, count, điểm mẫu và Top-20 tính độc lập. Cả 22 bản ghi hoàn
+chỉnh của run2 khớp chữ ký run3 theo cấu hình. Với ô s = 0.01, L = 3
+chỉ có đối chứng độc lập, không có model baseline đã fit. Hash hàng luật
+`5ee1b7a113e67f0859a287e02f704a2898afbcad124855f70608461f703e18c3`,
+hash điểm và Top-20 `6301df893f33df084e2c3890fff926ad7badfeb8c3eb252fc84a9bb111ef741e`.
+Lượt cProfile pilot chỉ còn một lần dựng cây so với 502 lần ở run2.
+
+**Giới hạn.** A+B giảm thời gian fit, không thay đổi logic load hoặc
+score. Trung vị load pilot tăng từ 0.220 lên 0.236 s. P50/P95/P99 D04
+gộp các K ở pilot là 4.51/9.66/12.81 ms so với 3.74/7.64/9.04 ms trước.
+Không đủ lượt chạy latency độc lập để quy chênh lệch này cho thay đổi
+mining. Chưa có bằng chứng giảm đáng kể peak RAM. Chưa cần chuyển sang
+streaming hoặc đổi layout chỉ mục để đạt ngân sách đã chốt. Cần lưu ý
+bộ nhớ load nếu triển khai dịch vụ. Không kết luận chất lượng gợi ý.
+
+AI hỗ trợ tối ưu và kiểm tra. Toàn repo đạt 455 test trong 24.95 s,
+Ruff check, Ruff format trên năm file Python liên quan, uv lock --check
+và uv pip check đạt. Chờ xác minh độc lập của reviewer. Chưa tích hợp
+registry E01, chưa chạy validation, tuning hoặc test ML-1M.
+
+## 19. M03-D.4.2 · Kiểm chứng bằng chứng thực nghiệm
+
+### Phân biệt tính đúng của thuật toán và tính hợp lệ của report
+
+Trong review D.4.1, phép vét cạn ngoài pytest dùng bốn item, mọi tổ hợp
+có lặp gồm bốn basket trong 16 basket có thể có, kể cả basket rỗng.
+Với m từ 1 tới 4 và L bằng 2 hoặc 3, có 3876 × 4 × 2 = 31008 phép so
+sánh. Đếm trực tiếp bằng quan hệ tập con cho kết quả khớp về tập, count
+và tính duy nhất. Tuy nhiên verifier cũ vẫn nhận một số bản sao báo cáo
+sai metadata, thiếu lượt hoặc sai thống kê. D.4.2 xử lý các lỗi đó mà
+không đổi mining, scoring hoặc checkpoint.
+
+| Phát hiện | Thay đổi và điều kiện từ chối |
+|---|---|
+| R01 · Nguồn dữ liệu | Kiểm tra protocol chính, processed và train split fingerprint, phiên bản 2, fingerprint tính lại từ hai mapping và CSR. Đối chiếu phiên bản package, môi trường, seed, tài nguyên và SHA-256 nguồn với quy ước từng lần chạy |
+| R02 · Cấu trúc báo cáo | Kiểm tra chính xác thứ tự, tham số và số cặp fit/load. Từ chối thiếu hoặc thừa lượt, dùng cùng báo cáo hai lần, timeout sai bước, report tối ưu còn lỗi, thời gian pha thiếu hoặc ngoài miền |
+| R03 · Thống kê mining | Đếm độc lập singleton, cặp và bộ ba trước khi lọc Confidence. Đối chiếu preflight cả hai report, progress fit của run3, số luật, hash bảng luật và hash điểm/Top-20 |
+| R04 · Progress | Mỗi worker được truyền một thư mục mới trong vùng tạm của benchmark. Worker độc lập mặc định chỉ giữ trạng thái trong RAM. Không ghi vào thư mục cha của dữ liệu |
+| R05 · Hồi quy | Thử report synthetic hợp lệ và các bản bị thay đổi, kể cả khi nhiều bản ghi cùng khai sai một giá trị. Kiểm tra riêng lỗi I/O, thư mục đã tồn tại, progress bị hỏng và dừng worker |
+
+### Hợp đồng đối chiếu run2 và run3
+
+Theo thứ tự (s,L) = (0.05,2), (0.02,2), (0.01,2), (0.05,3), (0.02,3),
+(0.01,3), số cặp fit/load của run2 là 5,1,1,3,1,0 và của run3 là
+5,1,1,3,1,1. Run2 có 22 record, giữ lỗi timeout và active bằng
+`["fit",1,3]`. Run3 có 24 record, active bằng null và không có error.
+Preflight, warmup, latency và profile được kiểm tra riêng. Run2 chưa ghi
+progress và phiên bản pandas. Không suy diễn hai trường này cho run2.
+
+Mỗi triple phổ biến có ba hướng đích có thể xét. Oracle chỉ tăng số bộ
+ba khi i < j < k, kể cả khi cả ba hướng đều trượt Confidence. Thống kê
+cho L = 2 có số bộ ba bằng 0. Các digest về luật và điểm vẫn được tính
+riêng theo mục 18.
+
+Verifier này dành cho baseline lịch sử run2. Định danh HEAD và hash file
+nguồn của hai lần đo được lưu riêng vì working tree lúc đo chưa commit.
+Ở lần chạy lại bằng script mới, verifier đối chiếu hash script và adapter
+với checkout hiện tại. Config, lockfile và hai helper TV1 phải giữ nguyên
+hash gốc. Đổi môi trường hoặc kiểu xuống dòng có thể làm kiểm tra so sánh
+thất bại. Khi đổi baseline cần thiết lập mốc mới, không bỏ kiểm tra.
+Các kiểm tra phát hiện bất nhất, không xác thực tác giả hoặc chứng minh
+độc lập mọi thời gian đo. SHA-256 của hai báo cáo gốc trước và sau đều giữ nguyên.
+
+| Artifact local | SHA-256 |
+|---|---|
+| `artifacts/m03/performance/run2.json` | `a5bbe98b05a9a3049aec63d967e8c90e54ef62869984aa022c568fb23e794621` |
+| `artifacts/m03/performance/run3.json` | `fcc3b993b5f37635f2e78731a140ac9f45ee5d2e76106cb30dfe1b81eb69244c` |
+
+### Tiến độ và lỗi khi chạy
+
+Nếu ghi progress lỗi, worker lưu `progress_error` trong bộ nhớ và tiếp tục
+đo. Nếu worker bị dừng, báo cáo có thể chỉ còn snapshot gần nhất. Tiến trình
+cha ghi `parent_observation` gồm lý do dừng, thời gian, RSS hiện tại, đỉnh
+và ngưỡng. Đây là quan sát độc lập với callback của thuật toán, kể cả khi
+mining chưa phát ra tập mới. Không cam kết cập nhật count đúng mỗi hai giây.
+Đọc snapshot lỗi không được thay thế lỗi gốc của worker.
+
+### Bằng chứng D.4.2
+
+Chạy lệnh verifier thứ hai ở mục 18 trên hai file gốc. Cả sáu cấu hình
+khớp đối chứng train-only, gồm 4182877 triple và 9241256 luật tại s = 0.01,
+L = 3. Kiểm tra thực tế bổ sung một worker fit/save và một worker load
+pilot trong thư mục tạm. Cả hai có progress complete và cùng chữ ký 9931
+luật với run3. Không chạy lại sáu phép đo hiệu năng hoặc thay bảng mục 18.
+
+[42 ca kiểm tra verifier](../../tests/unit/test_fpgrowth_verifier.py) và
+[14 ca kiểm tra benchmark](../../tests/unit/test_fpgrowth_benchmark.py) đạt.
+Toàn repository đạt 501 test trong 36.78 s. Ruff check, format sáu file
+Python M03, uv lock --check và uv pip check đạt. AI hỗ trợ sửa và kiểm tra,
+chờ review độc lập của con người. Không dùng dữ liệu validation hay test
+ML-1M, chưa thay đổi E01 hoặc mã nguồn TV1.

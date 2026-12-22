@@ -23,6 +23,49 @@ from benchmark_usercf_train import latency, measure, sample_users, synthetic_par
 
 RESERVE = 2 * 1024**3
 TIMEOUT = 900
+
+
+class Progress:
+    """Publish phase boundaries and throttled snapshots outside the checkpoint."""
+
+    def __init__(self, directory=None):
+        self.path = None
+        self.start = self.since = monotonic()
+        self.last = self.start
+        self.info = {"seconds": {}}
+        self.process = psutil.Process()
+        if directory is not None:
+            try:
+                # Only publish into a new, dedicated directory. Standalone workers
+                # without this option never write diagnostics beside the data.
+                directory.mkdir()
+                self.path = directory / "phase.json"
+            except OSError as exc:
+                self.info["progress_error"] = str(exc)
+
+    def __call__(self, phase, **counts):
+        now = monotonic()
+        previous = self.info.get("phase")
+        if phase == previous and now - self.last < 2:
+            return
+        if phase != previous:
+            if previous:
+                self.info["seconds"][previous] = now - self.since
+            self.since = now
+        self.last = now
+        self.info.update(counts, phase=phase, elapsed_s=now - self.start)
+        try:
+            self.info["rss"] = self.process.memory_info().rss
+            if self.path is not None:
+                tmp = self.path.with_suffix(".tmp")
+                with tmp.open("x", encoding="utf8") as stream:
+                    json.dump(self.info, stream, allow_nan=False)
+                tmp.replace(self.path)
+        except (OSError, psutil.Error) as exc:
+            self.info["progress_error"] = str(exc)
+            self.path = None
+
+
 GRID = ((5, 2), (2, 2), (1, 2), (5, 3), (2, 3), (1, 3))
 
 
@@ -38,6 +81,20 @@ def stop_reason(seconds, rss, limit, available):
     if available < RESERVE:
         return "reserve"
     return None
+
+
+class ResourceStop(RuntimeError):
+    """Parent observation remains available when the worker cannot emit progress."""
+
+    def __init__(self, reason, elapsed, current, peak, limit):
+        super().__init__(f"{reason}: peak={peak}, limit={limit}")
+        self.observation = {
+            "reason": reason,
+            "elapsed_s": elapsed,
+            "rss": current,
+            "peak": peak,
+            "limit": limit,
+        }
 
 
 def guarded(command, root):
@@ -66,11 +123,10 @@ def guarded(command, root):
                     except psutil.NoSuchProcess:
                         break
                     peak = max(peak, sum(max(m.rss, getattr(m, "peak_wset", 0)) for m in memory))
-                    reason = stop_reason(
-                        monotonic() - start, peak, limit, psutil.virtual_memory().available
-                    )
+                    elapsed = monotonic() - start
+                    reason = stop_reason(elapsed, peak, limit, psutil.virtual_memory().available)
                     if reason:
-                        raise RuntimeError(f"{reason}: peak={peak}, limit={limit}")
+                        raise ResourceStop(reason, elapsed, sum(m.rss for m in memory), peak, limit)
                     sleep(0.025)
                 if proc.wait():
                     err.seek(0)
@@ -181,7 +237,7 @@ def signature(model, train):
     }
 
 
-def worker(data, mode, s, length, checkpoint):
+def worker(data, mode, s, length, checkpoint, progress_dir=None):
     import numpy as np
     import pandas as pd
     import scipy
@@ -190,6 +246,8 @@ def worker(data, mode, s, length, checkpoint):
     from movie_rec.models.fpgrowth import FPGrowth
 
     check_files(data)
+    progress = Progress(progress_dir)
+    progress("read")
     train, read = measure(lambda: load_train_bundle(data))
     if (train.dataset_id, train.protocol_id) != ("ml1m", "warm_topk_v1"):
         raise ValueError("Expected ML-1M primary train")
@@ -206,9 +264,11 @@ def worker(data, mode, s, length, checkpoint):
         "scipy": scipy.__version__,
     }
     if mode == "preflight":
+        progress("oracle")
         result["counts"], result["oracle"] = measure(lambda: preflight(train))
         return result
     if mode == "profile":
+        progress("profile")
         profiler = cProfile.Profile()
         profiler.runcall(model.fit, train)
         result["functions"] = [
@@ -223,21 +283,33 @@ def worker(data, mode, s, length, checkpoint):
             if Path(file).name == "fpgrowth.py"
         ]
     elif mode == "load":
+        progress("load")
         model, result["load"] = measure(lambda: FPGrowth.load(checkpoint, train))
     else:
-        _, result["fit"] = measure(lambda: model.fit(train))
+        progress("snapshot")
+        model._progress = progress
+        try:
+            _, result["fit"] = measure(lambda: model.fit(train))
+        finally:
+            model._progress = None
+    progress("signature")
     result["signature"] = signature(model, train)
     if mode == "fit":
+        progress("save")
         _, result["save"] = measure(lambda: model.save(checkpoint))
         result["bytes"] = {p.name: p.stat().st_size for p in checkpoint.iterdir()}
     if mode == "latency":
+        progress("latency")
         result["latency"], result["requests"] = measure(lambda: latency(model, train))
         result["refits"] = []
+        progress("refits")
         for _ in range(2):
             _, timing = measure(lambda: model.fit(train))
             if signature(model, train) != result["signature"]:
                 raise RuntimeError("Refit mismatch")
             result["refits"].append(timing)
+    progress("complete")
+    result["progress"] = progress.info
     return result
 
 
@@ -310,8 +382,14 @@ def audit(data, output):
             tmp.write_text(json.dumps(report, indent=2, allow_nan=False), encoding="utf8")
             tmp.replace(output)
 
+        progress_dir = None
+        serial = 0
+
         def run(mode, s, length, checkpoint):
+            nonlocal progress_dir, serial
             print(mode, s, length, flush=True)
+            serial += 1
+            progress_dir = root / f"progress-{serial}"
             report["active"] = [mode, s, length]
             persist()
             return guarded(
@@ -325,6 +403,8 @@ def audit(data, output):
                     str(s),
                     "--length",
                     str(length),
+                    "--progress-dir",
+                    str(progress_dir),
                     "--checkpoint",
                     str(checkpoint),
                 ],
@@ -364,8 +444,21 @@ def audit(data, output):
             report["active"] = None
         except Exception as exc:
             report["error"] = str(exc)
+            if isinstance(exc, ResourceStop):
+                report["parent_observation"] = exc.observation
+            if progress_dir is not None:
+                phase = progress_dir / "phase.json"
+                try:
+                    if phase.is_file():
+                        report["last_progress"] = json.loads(phase.read_text(encoding="utf8"))
+                except (ValueError, OSError) as diagnostic:
+                    report["progress_error"] = str(diagnostic)
+            try:
+                persist()
+            except OSError as diagnostic:
+                exc.add_note(f"Cannot persist failure report: {diagnostic}")
             raise
-        finally:
+        else:
             persist()
 
 
@@ -379,11 +472,19 @@ def main():
     parser.add_argument("--support", type=int)
     parser.add_argument("--length", type=int)
     parser.add_argument("--checkpoint", type=Path)
+    parser.add_argument("--progress-dir", type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:
         print(
             json.dumps(
-                worker(args.data, args.worker, args.support, args.length, args.checkpoint),
+                worker(
+                    args.data,
+                    args.worker,
+                    args.support,
+                    args.length,
+                    args.checkpoint,
+                    args.progress_dir,
+                ),
                 allow_nan=False,
             )
         )
