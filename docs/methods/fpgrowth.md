@@ -1,15 +1,15 @@
 # M03 · FP-Growth và luật kết hợp cho gợi ý phim Top-K
 
-**M03-D.4.2 · Kiểm tra bằng chứng benchmark FP-Growth v2** · `feat/m03-fpgrowth` ·
-model ID `fpgrowth` · mốc đối chiếu `44268b8`.
+**M03-D.5–D.6 · Tích hợp FP-Growth v2 và NoRuleRate vào E01** · `feat/m03-fpgrowth` ·
+model ID `fpgrowth` · mốc tích hợp `86da8b8`.
 
 Mục tiêu là đo xem các phim thường được cùng một người đánh giá tích cực
 có giúp xếp hạng phim chưa đánh giá hay không. Cần tách đóng góp của luật
 khỏi phần danh sách do Most Popular bổ sung. Mục 1–13 ghi lại thiết kế và
 review trước khi code. Mục 14 ghi kết quả M03-B. Mục 15–16 ghi kết quả
 M03-C và thay đổi checkpoint v2. Mục 17 ghi baseline, mục 18 so sánh sau tối ưu
-và mục 19 ghi quy trình xác minh hai báo cáo.
-Chưa chạy validation.
+và mục 19 ghi quy trình xác minh hai báo cáo. Mục 20 ghi tích hợp E01.
+Chưa chạy pilot validation ML-1M cho FP-Growth.
 
 ## 1. Phạm vi và nguồn quyết định
 
@@ -724,7 +724,7 @@ phạm vi làm việc của TV2. Chưa có phê duyệt thay mặt thành viên 
 | D-03 | Một worker, giới hạn 70% RAM khả dụng, dự phòng 2 GiB, 900 giây mỗi worker | D.2–4 |
 | D-04 | Sáu cấu hình train-only, L = 2 rồi 3, với từng L giảm s từ 0.05 qua 0.02 xuống 0.01 | D.4 |
 | D-05 | Kiểm tra ghi dở, ghi đồng thời, reload, refit và tính tái lập | D.3 |
-| D-06 | Dự kiến đăng ký adapter v2 trong E01, thay đổi tối thiểu và review chung | Đợt 2 |
+| D-06 | Đăng ký adapter v2 trong E01, chờ review chung | Đợt 2 |
 | D-07 | NoRuleRate riêng từ RecommendationResult, không chấm lại | Đợt 2 |
 | D-08 | Validation một cấu hình pilot, không freeze, không chạy test ML-1M | Đợt 3 |
 | D-09 | Giữ lưới 12 ô cho X01, tính pilot vào ngân sách nếu dùng để chọn cấu hình | X01 cùng nhóm |
@@ -1073,3 +1073,37 @@ Toàn repository đạt 501 test trong 36.78 s. Ruff check, format sáu file
 Python M03, uv lock --check và uv pip check đạt. AI hỗ trợ sửa và kiểm tra,
 chờ review độc lập của con người. Không dùng dữ liệu validation hay test
 ML-1M, chưa thay đổi E01 hoặc mã nguồn TV1.
+
+## 20. M03-D đợt 2 · Tích hợp E01
+
+D.5 đăng ký `fpgrowth` phiên bản `2` cùng POP, ItemCF, Content và UserCF.
+Runner lấy tham số từ `configs/models/fpgrowth.json` (support 0.05,
+confidence 0.30, độ dài tối đa 2). Đây là cấu hình pilot. Khi kiểm tra
+validation trước freeze, E01 kiểm tra metadata D04, đối chiếu version,
+params và SHA-256 của `rules.npz` trong `checkpoint/fpgrowth.json` với
+config và manifest. Khi nạp lại, adapter tiếp tục kiểm tra fingerprint train.
+
+D.6 ghi `metrics.json` với ba trường trong `model_diagnostics` riêng cho
+FP-Growth. Mỗi user eligible được chấm một lần. Đếm các kết quả có
+`supported_candidate_count == 0` vào `no_rule_user_count`, rồi chia cho
+`users_evaluated` để lấy `no_rule_rate`. E01 yêu cầu cohort đầy đủ và
+khác rỗng. User có một phim được luật hỗ trợ vẫn có thể cần fallback ở K=5.
+Nếu mọi đích của luật đã được đánh giá, user đó thuộc nhóm no-rule.
+
+Verifier đối chiếu mẫu số với cohort, kiểm tra kiểu, miền giá trị và phép
+chia. Parquet chỉ giữ user_id, k, precision, recall, ndcg và novelty nên
+không thể tính lại tử số độc lập từ Parquet. Khi cần kiểm chứng tử số,
+đối chiếu kết quả chấm trên validation với cùng train và cấu hình.
+
+Tái lập trên fixture tổng hợp từ thư mục gốc với môi trường pipeline và eda.
+
+```powershell
+.venv/Scripts/python.exe -m pytest -q tests/integration/test_e01_adapters.py tests/integration/test_evaluator.py
+```
+
+Hai dãy (0,10) và (5,5) cho tỷ lệ 1/2 và 0 ở từng K và khi chạy chung
+5, 10, 20. Dãy (0,0) cho tỷ lệ 1. Test tích hợp chạy vòng lưu, freeze và
+nạp lại với partition tổng hợp, kiểm tra đích đã thấy và fallback một phần.
+Toàn bộ suite sau đồng bộ main đạt 535 test. AI hỗ trợ tích hợp và viết
+regression test. Nhóm chưa xác nhận độc lập công thức và bằng chứng.
+D.7 dành cho pilot validation ML-1M. Đợt này chưa freeze hay mở test ML-1M.
