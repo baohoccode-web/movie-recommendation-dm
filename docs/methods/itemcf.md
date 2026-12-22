@@ -1,5 +1,7 @@
 ﻿# M02-A · Thiết kế Item-based Collaborative Filtering
 
+**Sử dụng hiện hành.** Xem [S02 đã được TV1 chấp thuận](#s02--đơn-giản-hóa-checkpoint) cho save/load checkpoint trực tiếp và tương thích v2/format 1, [E01](e01.md) cho validation và [Roadmap](../08_roles_and_roadmap.md#current-implementation-status) cho trạng thái adapter. Dùng lại prepared bundle tương thích theo [D04](../15_shared_data_contract.md). Các giai đoạn M02-A–E bên dưới ghi lại thiết kế, kiểm chứng và handover tại thời điểm thực hiện. Chỉ tái lập các phép đo lịch sử khi cần theo [quality gates](../13_quality.md).
+
 **Ready for Design Review** · TV1 · 20/12/2026 · base `5bcd4097798a51e056aa7850c209a7dd919eea44` (merge PR #2). Đề xuất cho M02-B là cosine trên positive train, giảm trọng số cặp ít bằng chứng, giữ tối đa L cạnh đi ra từ mỗi phim nguồn và cộng các phiếu từ lịch sử thích của user. So sánh với M01 trên cùng cohort để đo giá trị cá nhân hóa (RQ1), theo dõi coverage, novelty và chi phí (RQ4). Chưa fit recommender, tune hoặc đo ranking metrics.
 
 ## Cơ sở học thuật và phạm vi áp dụng

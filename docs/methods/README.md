@@ -1,2 +1,10 @@
 # Method notes
-One file per model ID. Follow the [method note requirements](../04_methods.md). Include pseudocode, mathematical derivation, source references, tests, limitations and reproduction instructions. Record pilot results when an appropriate pilot is authorized and run. This directory is not a claim that models are implemented.
+Use one file per model ID. Include paper references, mathematical formulation, pseudocode, implementation decisions, trade-offs, agreed configuration/search grid, tests, measured results, limitations and reproduction instructions. Record the reference implementation, version and license when used. Record pilot results when an appropriate pilot is authorized and run. Attribute reused code.
+
+See [method inventory](../04_methods.md), [current implementation status and assignments](../08_roles_and_roadmap.md#current-implementation-status) and [quality gates](../13_quality.md). Dated research, reviews, smoke runs and release-stage checklists in the individual notes are historical evidence. Reuse accepted evidence and apply the checks relevant to the current task.
+
+- [Most Popular](pop.md)
+- [ItemCF](itemcf.md) — [S02 checkpoint workflow](itemcf.md#s02--đơn-giản-hóa-checkpoint)
+- [Content](content.md)
+- [UserCF](usercf.md) — [S01 checkpoint workflow](usercf.md#s01--checkpoint-simplification)
+- [E01 evaluation and experiment runner](e01.md)

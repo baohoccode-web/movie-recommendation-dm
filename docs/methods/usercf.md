@@ -1,5 +1,7 @@
 # M07 · User-based Collaborative Filtering — Research, Design & Scope Approval
 
+**Current usage.** TV1 accepted [S01](#s01--checkpoint-simplification) as the current checkpoint workflow. Reuse compatible prepared data via [D04](../15_shared_data_contract.md), configure from `configs/models/usercf.json`, and follow [E01](e01.md) for validation. See the [roadmap](../08_roles_and_roadmap.md#current-implementation-status) for integration status. The M03-A and M07-A–E sections below record historical research and release evidence. The M07-E checkpoint guarantees, pinned E01 replay, platform checks and release checklist describe that stage. Follow S01 and the [current quality gates](../13_quality.md) for subsequent tasks.
+
 **M07-A.2 — scope approved, design provisionally approved by TV1** · 21/12/2026 ·
 `feat/m07-usercf` · canonical model ID `usercf` · decision [D014](../12_decisions.md).
 TV1 accepted the original M03-A research/design and M03-A.1 roadmap audit as

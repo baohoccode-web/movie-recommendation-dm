@@ -44,7 +44,22 @@ Additional audit, security-hardening, scalability or optimization milestones are
 
 ## Milestones (relative, không giả định deadline)
 
-D014 (TV1, M07-A.2) bổ sung M07 UserCF vào scope tám model. M03 FP-Growth vẫn thuộc TV2, M02 bao gồm ItemCF và Content, các task M01–M06 giữ nguyên phân công. POP, ItemCF, Content và UserCF đã triển khai và đăng ký vào E01. FP-Growth, EASE, BPR-MF và LightGCN còn trong kế hoạch. Content-A/B/C được TV1 duyệt, Content-D bàn giao và chờ merge review với [evidence Content](methods/content.md). M07-B/C/D đã kiểm chứng độc lập trên D04. Xem [các việc E01 còn lại trước X01](methods/e01.md). Bằng chứng nghiên cứu M03-A và audit M03-A.1 được tiếp nhận làm provenance cho [thiết kế M07](methods/usercf.md).
+### Current implementation status
+
+Tình trạng theo lịch sử merge trong repository (đến PR #7) và registry E01. Phạm vi tám model theo [D014](12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
+
+| Task | Trạng thái |
+|---|---|
+| D01–D05 | Data Foundation đã merge (PR #1), D01–D04 được TV1 phê duyệt kỹ thuật. Dùng lại bundle tương thích theo [D04](15_shared_data_contract.md). |
+| E01 | Đã merge (PR #3), tích hợp 4/8 adapter. Xem [yêu cầu hiện hành trước X01](methods/e01.md#yêu-cầu-hiện-hành-trước-x01--engineering-alignment). |
+| M01 `pop` | Đã triển khai, merge PR #2 và đăng ký E01. [Evidence](methods/pop.md) |
+| M02 `itemcf` | Đã triển khai, merge PR #4 và đăng ký E01. [Evidence](methods/itemcf.md) |
+| M02 `content` | Content-A/B/C được TV1 duyệt, Content-D đã bàn giao, merge PR #7 và đăng ký E01. [Evidence](methods/content.md) |
+| M07 `usercf` | Đã triển khai, merge PR #5 và đăng ký E01. [Evidence](methods/usercf.md) |
+| M03 `fpgrowth`, M04 `ease`, M05 `bpr`, M06 `lightgcn` | Còn trong kế hoạch. |
+| X01 | Chưa hoàn thành benchmark ranking chính thức. |
+
+TV1 đã chấp thuận S01–S04 về checkpoint, EDA và data preparation. Xem [ghi nhận quyết định](12_decisions.md#s01s04--engineering-simplification).
 
 Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
 M0: charter, EDA pilot, lock split + APIs. M1: evaluator+POP complete; then parallel models. M2: all models unit+smoke, validation tuning. M3: freeze/test and analysis. M4: demo/report; 20M only if budget available. Suggested 4–6 weeks if team capacity supports; confirm with course deadline. Cross-review TV1->TV3->TV2->TV1; no self-approval.

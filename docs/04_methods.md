@@ -1,21 +1,21 @@
 # Method plan (đã chốt phạm vi)
-Phạm vi D014 gồm tám model. POP, ItemCF, Content và UserCF đã triển khai và tích hợp E01 (Content chờ TV1 merge review), các model khác còn trong kế hoạch. Tất cả fit trên train và tune trên validation khi có hyperparameter cần chọn. Model tự tạo score cho candidates, không tự chia dữ liệu hoặc tự tính metric. Common input gồm positive user-item events >=4 và metadata. Nếu thực hiện extra explicit-rating setting, ghi riêng.
-| ID | Cơ chế | Hyperparameter đề xuất | Rủi ro | Trạng thái adapter |
-|---|---|---|---|---|
-| pop | đếm positive interactions theo item | none, tie deterministic | non-personalized | Đã triển khai |
-| itemcf | cosine giữa cột item binary, weighted support tùy variant | neighbors 20/50/100, shrinkage | sparse co-occurrence | Đã triển khai |
-| content | multi-hot genres và user profile từ liked movies, cosine | none, genres và L2 cố định | ít metadata, cold user | Content-D release candidate |
-| fpgrowth | user basket từ unique liked movies, rules A -> item | min_support 0.01/0.02/0.05 (pilot), confidence, max_len 2/3 | rule explosion, no match | Kế hoạch |
-| bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit | Kế hoạch |
-| ease | closed-form item relation regularized | lambda 100/500/1000 (pilot) | O(I²) RAM, solve O(I³) | Kế hoạch |
-| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity | Kế hoạch |
-| usercf | cosine giữa hàng user binary, co-positive shrinkage, weighted sum | K=50, lambda=10, min support=1, block_size=256 (pilot) | dense user overlap, weak support, popularity bias | Đã triển khai |
+Phạm vi D014 gồm tám model. Xem [Roadmap](08_roles_and_roadmap.md) cho phân công và trạng thái adapter. Tất cả fit trên train và tune trên validation khi có hyperparameter cần chọn. Model tự tạo score cho candidates, không tự chia dữ liệu hoặc tự tính metric. Common input gồm positive user-item events >=4 và metadata. Nếu thực hiện extra explicit-rating setting, ghi riêng.
+| ID | Cơ chế | Hyperparameter đề xuất / method note | Rủi ro |
+|---|---|---|---|
+| pop | đếm positive interactions theo item | none, tie deterministic · [POP](methods/pop.md) | non-personalized |
+| itemcf | cosine giữa cột item binary, co-positive shrinkage, weighted sum | neighbors 20/50/100, shrinkage · [ItemCF](methods/itemcf.md) | sparse co-occurrence |
+| content | multi-hot genres và user profile từ liked movies, cosine | none, genres và L2 cố định · [Content](methods/content.md) | ít metadata, cold user |
+| fpgrowth | user basket từ unique liked movies, rules A -> item | min_support 0.01/0.02/0.05 (pilot), confidence, max_len 2/3 | rule explosion, no match |
+| bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit |
+| ease | closed-form item relation regularized | lambda 100/500/1000 (pilot) | O(I²) RAM, solve O(I³) |
+| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity |
+| usercf | cosine giữa hàng user binary, co-positive shrinkage, weighted sum | [UserCF](methods/usercf.md) | dense user overlap, weak support, popularity bias |
 Không xem dải trên là optimal; pilot xác nhận ngân sách và search grid.
 
 ## Most Popular
-Score là count positives train, chỉ item đủ điều kiện; fallback cho user không có lịch sử nhưng phải ghi nhận fallback, không ém coverage.
+Score là count positives train, gồm count 0 hợp lệ trong train catalog. Xem [POP](methods/pop.md) và [fallback D04](15_shared_data_contract.md).
 ## ItemCF
-Từ X, S_ij = X_i dot X_j/(||X_i|| ||X_j||); zero norm -> zero. Diagonal 0. Score theo hàng X_u times S (top-neighbor truncation). Optional adjusted cosine dùng explicit ratings là thực nghiệm bổ sung.
+Binary cosine với co-positive shrinkage, giữ Top-L theo hàng phim nguồn và cộng trọng số từ positive history. Công thức, tie-breaking và pilot defaults ở [ItemCF](methods/itemcf.md). Optional adjusted cosine dùng explicit ratings là thực nghiệm bổ sung.
 ## Content
 Multi-hot 18 genres, mean genre vector từ positive train history và cosine similarity sau chuẩn hóa L2. Tái sử dụng `item_genres` và `user_genre_profiles` của D04. Score 0 hợp lệ được giữ, omit score khi cosine không xác định và dùng shared fallback. CPU, cấu hình cố định `features=["genres"]`. Xem [thiết kế và evidence Content-A/B/C/D](methods/content.md).
 ## FP-Growth
@@ -28,11 +28,7 @@ X binary CSR, G = XᵀX + lambda I; P = inverse(G) (dùng solve phù hợp), B_i
 A từ positive train, symmetric degree normalization D^-1/2 A D^-1/2, E^(l+1)=A_norm E^l, final mean E^0..E^L. BPR chung, không self-loops mặc định; isolated nodes/fallback có policy. Sparse matmul, CPU smoke, GPU memory measurement. L=0 là đối chứng MF nếu implementation/loss tương đương.
 ## UserCF (M07, TV1)
 
-So sánh neighborhood theo user với neighborhood theo item của ItemCF trên cùng positive train, candidates và metric để đánh giá chất lượng cá nhân hóa, coverage/novelty và chi phí (RQ1, RQ4). Các kết quả nghiên cứu về UserKNN và ItemKNN phụ thuộc dataset và protocol. [Anelli et al. (2022)](https://arxiv.org/abs/2203.01155)
-
-Với X là positive CSR, d_u = số positive của user u, c_uv = số phim cả hai user cùng thích. Tính w_uv = c_uv / sqrt(d_u d_v) × c_uv / (c_uv + lambda) cho hai user khác nhau có c_uv > 0. Giữ tối đa K neighbor theo trọng số giảm dần và raw user ID tăng khi tie, xử lý tie cutoff bằng so sánh chính xác như thiết kế M07. Score phim bằng tổng trọng số của neighbor thích phim đó, omit key khi thiếu bằng chứng để D04 áp dụng fallback chung.
-
-Thiết kế duyệt sơ bộ dùng CPU sparse CSR theo block 256, co-count int32, tính/chọn trọng số và cộng score float64, lưu similarity float32. K=50, lambda=10, minimum support=1 là default pilot. Chi tiết toán, provenance M03-A, audit M03-A.1, test và checkpoint ở [usercf.md](methods/usercf.md). Adapter đã qua kiểm chứng M07-B/C/D và được đăng ký runtime E01.
+So sánh neighborhood theo user với neighborhood theo item của ItemCF trên cùng positive train, candidates và metric để đánh giá chất lượng cá nhân hóa, coverage/novelty và chi phí (RQ1, RQ4). Binary cosine với co-positive shrinkage, giữ Top-K theo query user và cộng trọng số của neighbor thích phim. Chi tiết công thức, tie-breaking, pilot defaults và evidence nghiên cứu/triển khai tại [UserCF](methods/usercf.md).
 
 ## Mỗi model cần một note
-Tạo docs/methods/<id>.md với paper, công thức, pseudocode, tradeoff, tests, grid đã thống nhất, quyết định, hạn chế và hướng dẫn tái lập. Ghi reference implementation/version/license nếu sử dụng và kết quả pilot nếu có thực hiện pilot phù hợp và được ủy quyền. Không copy code vô danh. Theo [các giai đoạn phát triển](08_roles_and_roadmap.md#development-stages-for-remaining-model-adapters) và [quality gates](13_quality.md).
+Xem [yêu cầu method note](methods/README.md), [các giai đoạn phát triển](08_roles_and_roadmap.md#development-stages-for-remaining-model-adapters) và [quality gates](13_quality.md).
