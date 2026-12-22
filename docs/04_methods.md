@@ -6,9 +6,9 @@ Phạm vi D014 gồm tám model. Main đã tích hợp POP, ItemCF, Content và 
 | itemcf | cosine giữa cột item binary, weighted support tùy variant | neighbors 20/50/100, shrinkage | sparse co-occurrence | Đã triển khai |
 | content | multi-hot genres và user profile từ liked movies, cosine | none, genres và L2 cố định | ít metadata, cold user | Đã merge qua PR #7 |
 | fpgrowth | Luật từ giỏ phim positive train, mỗi luật có một phim đích | Pilot dùng min_support 0.05, min_confidence 0.30, max_len 2 | Nhiều luật khi hạ ngưỡng, có thể thiếu đích hợp lệ | V2 đã chạy pilot, chờ review |
-| bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit | Kế hoạch |
+| bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit | Đã tích hợp E01, chờ review |
 | ease | closed-form item relation regularized | lambda 100/500/1000 (pilot) | O(I²) RAM, solve O(I³) | Kế hoạch |
-| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity | Kế hoạch |
+| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity | Đã tích hợp E01, chờ review |
 | usercf | cosine giữa hàng user binary, co-positive shrinkage, weighted sum | K=50, lambda=10, min support=1, block_size=256 (pilot) | dense user overlap, weak support, popularity bias | Đã triển khai |
 Không xem dải trên là optimal; pilot xác nhận ngân sách và search grid.
 
