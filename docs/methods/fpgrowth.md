@@ -1,6 +1,6 @@
 # M03 · FP-Growth và luật kết hợp cho gợi ý phim Top-K
 
-**M03-D.7 · Pilot validation ML-1M với FP-Growth v2 và POP** · `feat/m03-fpgrowth` ·
+**M03-E.1 · Bàn giao FP-Growth v2, chờ review** · `feat/m03-fpgrowth` ·
 model ID `fpgrowth` · mốc tích hợp `86da8b8`.
 
 Mục tiêu là đo xem các phim thường được cùng một người đánh giá tích cực
@@ -10,6 +10,20 @@ review trước khi code. Mục 14 ghi kết quả M03-B. Mục 15–16 ghi kế
 M03-C và thay đổi checkpoint v2. Mục 17 ghi baseline, mục 18 so sánh sau tối ưu
 và mục 19 ghi quy trình xác minh hai báo cáo. Mục 20 ghi tích hợp E01.
 Mục 21 ghi pilot validation trên commit `9a4d484`, chưa freeze.
+
+### Trạng thái hiện hành
+
+Các nhận định về việc còn thiếu trong từng mục phản ánh thời điểm thực hiện mục đó. Dùng bảng này để tra cứu kết quả mới nhất.
+
+| Hạng mục | Trạng thái | Mục |
+|---|---|---|
+| Thiết kế | Max confidence, hòa giữa phim theo raw ID tăng dần | 1–13 |
+| Adapter và checkpoint | V2, đã đối chứng và kiểm tra save/load | 14–16 |
+| Tài nguyên | Benchmark train, tối ưu và kiểm tra run2/run3 | 17–19 |
+| E01 | Đã đăng ký v2, NoRuleRate riêng trong JSON | 20 |
+| ML-1M | Pilot validation so với POP, chưa freeze | 21 |
+| Bàn giao | Chờ CI, reviewer độc lập và PM | 22 |
+| X01 | Chưa tuning, chưa đánh giá test chính thức | 9, 22 |
 
 ## 1. Phạm vi và nguồn quyết định
 
@@ -1151,6 +1165,21 @@ sau đó nối phim chưa có điểm theo popularity giảm và ID tăng.
 
 ### 21.3. Ranking trên 492 user eligible
 
+Theo trường cohort trong metrics.json của pilot, hai model đánh giá cùng
+492 user trên tổng số 1134 user có sự kiện validation. Mỗi user chỉ thuộc
+một hàng trong bảng dưới đây.
+
+| Phân loại | User | Tỷ lệ trên 1134 user |
+|---|---:|---:|
+| Chưa có rating train (cold user) | 611 | 53.88% |
+| Có lịch sử train nhưng không có positive validation | 31 | 2.73% |
+| Đủ điều kiện đánh giá | 492 | 43.39% |
+
+Validation có 100021 sự kiện và 16 phim chưa xuất hiện trong train. Sau
+khi lọc còn 12648 cặp user–phim relevant. Mỗi user eligible có từ 2222
+đến 3658 ứng viên, tổng cộng 1680231 lượt. NoRuleRate bằng 0 chỉ áp dụng
+cho nhóm warm đủ điều kiện. Pilot chưa đo khả năng phục vụ cold users.
+
 | Model | K | Precision | Recall | NDCG | Novelty (bit) |
 |---|---:|---:|---:|---:|---:|
 | FP-Growth | 5 | 0.128049 | 0.027073 | 0.129956 | 8.200912 |
@@ -1236,4 +1265,51 @@ Thời gian một lượt cho thấy pilot chạy được trên máy này. Chư
 
 Đối chứng dùng chung loader và nhãn validation D04, không phải một split
 độc lập. AI hỗ trợ thực thi, đối chứng và tổng hợp. TV2 và nhóm cần xác
-nhận công thức, evidence local và cách diễn giải trước khi bàn giao.
+nhận công thức, evidence local và cách diễn giải khi review.
+
+## 22. M03-E.1 · Bàn giao FP-Growth v2
+
+### Phạm vi review
+
+So với main tại `86da8b8`, M03 bổ sung adapter CPU, cấu hình pilot, test,
+công cụ đo train và kiểm tra báo cáo. FP-tree khai phá các mẫu phổ biến,
+đếm trực tiếp phần mở rộng ở tầng cuối khi đạt giới hạn độ dài. Các luật
+có một đích được lập chỉ mục theo vế trái. Xem mục 16 về checkpoint v2
+và mục 18 về đối chứng tối ưu.
+
+E01 đăng ký model trong runner, đếm user thiếu luật từ kết quả chấm sẵn
+và kiểm tra tính nhất quán của checkpoint cùng diagnostic khi xác minh
+validation. Giữ nguyên D03/D04, ranking, fallback, metric chung, schema
+Parquet và các model của TV1. Reviewer có thể đối chiếu regression ở
+`test_e01_adapters.py` và `test_evaluator.py` với mục 20.
+
+### Kiểm tra bàn giao
+
+Từ thư mục gốc, dùng Python 3.12.10 trên Windows với môi trường locked
+đã cài extras eda và pipeline. Tạo thư mục tạm riêng cho từng lần pytest.
+
+```powershell
+.venv/Scripts/python.exe -m pytest -q --tb=short --basetemp "artifacts/t-$([guid]::NewGuid().ToString('N').Substring(0,10))" -o cache_dir=artifacts/m03-pytest-cache
+.venv/Scripts/ruff.exe check .
+uv lock --check
+uv pip check
+git diff --check origin/main
+```
+
+Lượt kiểm tra M03-E.1 sau khi cập nhật tài liệu đạt 535 test trong 28.59 s,
+Ruff và kiểm tra diff đạt, lockfile hợp lệ và 62 package tương thích.
+M03-E.1 tái sử dụng bằng chứng mục 14–21, giữ artifact ở local. Không
+chạy lại benchmark hay pilot. Kiểm thử đường dẫn test của E01 dùng dữ liệu
+tổng hợp. Chưa mở nhãn test thực tế.
+
+### Giới hạn và trách nhiệm
+
+Pilot chỉ đo một cấu hình trên warm cohort. Tập luật có 211 đích và
+chưa có kiểm định ý nghĩa thống kê. Chưa huấn luyện ML-20M. Trước X01,
+nhóm cần duyệt quy tắc xử lý hòa giữa các cấu hình ở mục 9, tính pilot
+vào ngân sách nếu dùng để lựa chọn và duyệt freeze trước test.
+
+AI hỗ trợ nghiên cứu, triển khai, viết test, đối chứng và tổng hợp tài liệu.
+TV2 đã chốt phạm vi pilot và phương án bàn giao. Reviewer độc lập cần kiểm
+tra nguồn, mẫu số support, cách phá hòa, fixture và bằng chứng local ở
+mục 21.7. Chờ CI trên PR và phê duyệt của PM trước khi merge.

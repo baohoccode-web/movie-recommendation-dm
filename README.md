@@ -11,7 +11,7 @@ Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên l
 | pop | M01 | Most Popular (baseline) | TV1 | Đã triển khai |
 | itemcf | M02 | Item-based CF | TV1 | Đã triển khai |
 | content | M02 | Content-based Filtering | TV1 | Đã triển khai |
-| fpgrowth | M03 | Association Rules / FP-Growth | TV2 | V2 đã tích hợp E01, có [pilot validation ML-1M](docs/methods/fpgrowth.md) chưa freeze |
+| fpgrowth | M03 | Association Rules / FP-Growth | TV2 | [V2 đã tích hợp E01 và chạy pilot ML-1M](docs/methods/fpgrowth.md), chờ review, chưa merge |
 | ease | M04 | EASE | TV2 | Kế hoạch |
 | bpr | M05 | BPR-MF | TV3 | Kế hoạch |
 | lightgcn | M06 | LightGCN | TV3 | Kế hoạch |
