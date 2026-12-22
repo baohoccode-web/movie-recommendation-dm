@@ -1,11 +1,11 @@
 # Method plan (đã chốt phạm vi)
-Phạm vi D014 gồm tám model. POP, ItemCF, Content và UserCF đã triển khai và tích hợp E01 (Content chờ TV1 merge review), các model khác còn trong kế hoạch. Tất cả fit trên train và tune trên validation khi có hyperparameter cần chọn. Model tự tạo score cho candidates, không tự chia dữ liệu hoặc tự tính metric. Common input gồm positive user-item events >=4 và metadata. Nếu thực hiện extra explicit-rating setting, ghi riêng.
+Phạm vi D014 gồm tám model. Main đã tích hợp POP, ItemCF, Content và UserCF vào E01. Nhánh M03 bổ sung FP-Growth v2, chờ review. EASE, BPR-MF và LightGCN còn trong kế hoạch. Tất cả fit trên train và tune trên validation khi có hyperparameter cần chọn. Model tự tạo score cho candidates, không tự chia dữ liệu hoặc tự tính metric. Common input gồm positive user-item events >=4 và metadata. Nếu thực hiện extra explicit-rating setting, ghi riêng.
 | ID | Cơ chế | Hyperparameter đề xuất | Rủi ro | Trạng thái adapter |
 |---|---|---|---|---|
 | pop | đếm positive interactions theo item | none, tie deterministic | non-personalized | Đã triển khai |
 | itemcf | cosine giữa cột item binary, weighted support tùy variant | neighbors 20/50/100, shrinkage | sparse co-occurrence | Đã triển khai |
-| content | multi-hot genres và user profile từ liked movies, cosine | none, genres và L2 cố định | ít metadata, cold user | Content-D release candidate |
-| fpgrowth | user basket từ unique liked movies, rules A -> item | min_support 0.01/0.02/0.05 (pilot), confidence, max_len 2/3 | rule explosion, no match | Kế hoạch |
+| content | multi-hot genres và user profile từ liked movies, cosine | none, genres và L2 cố định | ít metadata, cold user | Đã merge qua PR #7 |
+| fpgrowth | Luật từ giỏ phim positive train, mỗi luật có một phim đích | Pilot dùng min_support 0.05, min_confidence 0.30, max_len 2 | Nhiều luật khi hạ ngưỡng, có thể thiếu đích hợp lệ | V2 đã chạy pilot, chờ review |
 | bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit | Kế hoạch |
 | ease | closed-form item relation regularized | lambda 100/500/1000 (pilot) | O(I²) RAM, solve O(I³) | Kế hoạch |
 | lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity | Kế hoạch |
@@ -19,7 +19,9 @@ Từ X, S_ij = X_i dot X_j/(||X_i|| ||X_j||); zero norm -> zero. Diagonal 0. Sco
 ## Content
 Multi-hot 18 genres, mean genre vector từ positive train history và cosine similarity sau chuẩn hóa L2. Tái sử dụng `item_genres` và `user_genre_profiles` của D04. Score 0 hợp lệ được giữ, omit score khi cosine không xác định và dùng shared fallback. CPU, cấu hình cố định `features=["genres"]`. Xem [thiết kế và evidence Content-A/B/C/D](methods/content.md).
 ## FP-Growth
-Transaction = một user, mỗi phim liked xuất hiện một lần. Mint support trên train users. Confidence = support(A∪B)/support(A); lift = confidence/support(B). RHS single item; score rule max confidence (đề xuất), tie bằng lift, deterministic. Giới hạn max_len và memory/time, log số luật; report raw no-rule user rate, fallback pop nếu thiếu K, báo cáo cả fallback.
+Mỗi user train đóng góp một giỏ gồm các phim có rating ≥ 4, mỗi phim xuất hiện một lần. Support chia cho toàn bộ số user train, kể cả giỏ rỗng. Với luật A → j, confidence bằng support(A ∪ {j}) / support(A). Mỗi phim ứng viên nhận confidence lớn nhất trong các luật có vế trái nằm trong giỏ của user. Lift bằng confidence / support({j}), chỉ dùng để giải thích.
+
+Adapter bỏ qua phim thiếu tín hiệu. E01 xếp theo điểm giảm dần, hòa thì raw movie ID tăng dần, rồi bổ sung bằng POP nếu thiếu K. NoRuleRate đo tỷ lệ user eligible có 0 ứng viên được luật hỗ trợ trước khi cắt K và fallback. Xem [thiết kế, lưới X01 và bằng chứng M03](methods/fpgrowth.md).
 ## BPR-MF
 s_ui = p_u^T q_i; loss = -log sigmoid(s_ui-s_uj) + L2. Negative j lấy từ catalog train chưa từng rating bởi u trong train; không đọc val/test để loại. Rating thấp không mặc định negative (variant riêng). Reference paper [R2].
 ## EASE

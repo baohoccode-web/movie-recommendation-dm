@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
 Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
 
-**Trạng thái** — D01–D04 đã được TV1 phê duyệt kỹ thuật, D05 Data Foundation đã merge qua PR #1. Adapter M01 Most Popular, M02 ItemCF và M07 UserCF đã merge qua PR #2, #4 và #5. M02 Content đã hoàn thành Content-A/B/C, được TV1 duyệt và đang bàn giao qua Content-D. Phạm vi benchmark tám model được TV1 duyệt tại M07-A.2 (D014). E01 đã tích hợp 4/8 adapter, benchmark ranking chính thức chưa hoàn thành. Xem [Decision log](docs/12_decisions.md).
+**Trạng thái** — D01–D04 đã được TV1 phê duyệt kỹ thuật, D05 Data Foundation đã merge qua PR #1. Adapter M01 Most Popular, M02 ItemCF và M07 UserCF đã merge qua PR #2, #4 và #5. M02 Content đã merge qua PR #7. Phạm vi benchmark tám model được TV1 duyệt tại M07-A.2 (D014). E01 đã tích hợp 5/8 adapter trên nhánh M03, benchmark ranking chính thức chưa hoàn thành. Xem [Decision log](docs/12_decisions.md).
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh bảy phương pháp với Most Popular dưới cùng giao thức, trong đó UserCF và ItemCF đối chiếu hai cách khai thác neighborhood trên positive train.
@@ -10,14 +10,14 @@ Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên l
 |---|---|---|---|---|
 | pop | M01 | Most Popular (baseline) | TV1 | Đã triển khai |
 | itemcf | M02 | Item-based CF | TV1 | Đã triển khai |
-| content | M02 | Content-based Filtering | TV1 | Đã triển khai, chờ merge review |
-| fpgrowth | M03 | Association Rules / FP-Growth | TV2 | Kế hoạch |
+| content | M02 | Content-based Filtering | TV1 | Đã triển khai |
+| fpgrowth | M03 | Association Rules / FP-Growth | TV2 | [V2 đã tích hợp E01 và chạy pilot ML-1M](docs/methods/fpgrowth.md), chờ review, chưa merge |
 | ease | M04 | EASE | TV2 | Kế hoạch |
 | bpr | M05 | BPR-MF | TV3 | Kế hoạch |
 | lightgcn | M06 | LightGCN | TV3 | Kế hoạch |
 | usercf | M07 | User-based CF | TV1 | Đã triển khai |
 
-Danh sách trong `configs/experiments/ml1m_benchmark.json` là phạm vi benchmark dự kiến. [E01](docs/methods/e01.md) đăng ký thực thi POP, ItemCF, Content và UserCF trên D04. [Content và evidence bàn giao](docs/methods/content.md) · [Thiết kế UserCF](docs/methods/usercf.md)
+Danh sách trong `configs/experiments/ml1m_benchmark.json` là phạm vi benchmark dự kiến. [E01](docs/methods/e01.md) đăng ký thực thi POP, ItemCF, Content, [FP-Growth v2](docs/methods/fpgrowth.md) và UserCF trên D04. [Content và evidence bàn giao](docs/methods/content.md) · [Thiết kế UserCF](docs/methods/usercf.md)
 
 ## Bắt đầu
 Python 3.12, Git, uv (khuyến nghị). Cài nền tảng và chạy kiểm thử contract:
