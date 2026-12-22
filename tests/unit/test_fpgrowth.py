@@ -19,6 +19,100 @@ TOY = ["ABC", "ABC", "AB", "AC", "BC", "ABD", "ABCD", "AD", "CE", ""]
 IDS = dict(zip("ABCDEF", [101, 205, 308, 407, 509, 612], strict=True))
 
 
+def test_vertical_reference_matches_scores_and_fallback(toy, monkeypatch):
+    import importlib
+
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    bench = importlib.import_module("benchmark_fpgrowth_train")
+    verify = importlib.import_module("verify_fpgrowth_benchmark")
+    bits = [0] * toy.mapping.shape[1]
+    for u, i in zip(*toy.positive.nonzero(), strict=True):
+        bits[i] |= 1 << int(u)
+    users = [
+        int(u) for band, rows in bench.sample_users(toy, 4).items() if band != "zero" for u in rows
+    ]
+    rules, scores = verify.reference(toy, bits, 3, users)
+    for length in (2, 3):
+        model = fp.FPGrowth(0.3, 0.3, length)
+        model.fit(toy)
+        sig = bench.signature(model, toy)
+        assert rules[length - 2] == (sig["rules"], sig["rule_hash"])
+        assert scores[length - 2] == sig["score_top20_hash"]
+
+
+def test_projection_order_matches_v2_reference():
+    def baseline(tree, limit, suffix=()):
+        for i in reversed(tree.order):
+            group = tuple(sorted((*suffix, i)))
+            yield group, tree.counts[i]
+            if len(group) < limit:
+                yield from baseline(fp._Tree(list(tree.paths(i)), tree.minimum), limit, group)
+
+    rng = np.random.default_rng(42)
+    for _ in range(10):
+        rows = [
+            (tuple(np.flatnonzero(rng.random(10) < 0.5).tolist()), int(rng.integers(1, 5)))
+            for _ in range(28)
+        ]
+        for m in (1, 8, 32, 200):
+            root = fp._Tree(rows, m)
+            for length in (2, 3):
+                assert list(root.mine(length)) == list(baseline(root, length))
+
+
+def test_observer_preserves_snapshot_and_rules(toy):
+    events = []
+    model = fp.FPGrowth(0.3, 0.6, 3)
+    model._progress = lambda phase, **counts: events.append((phase, counts))
+    model.fit(toy)
+    assert ("rules", {"pairs": 4, "triples": 1, "accepted": 0}) in events
+    assert events[-1] == ("sort_index", {"accepted": 9})
+    state = model._fitted()
+    ref = fitted(toy)._fitted()
+    for size in (1, 2):
+        assert list(state.rows(size)) == list(ref.rows(size))
+    assert model.score(40, [205]) == {205: 0.75}
+
+
+@pytest.mark.parametrize("limit", [2, 3])
+def test_terminal_support_skips_prefix_materialization(monkeypatch, limit):
+    rows = [((0, 1, 2), 3), ((1, 2), 1), ((0,), 2), ((0, 1, 3), 2), ((2, 3), 1)]
+    root = fp._Tree(rows, 3)
+    original = fp._Tree.paths
+
+    def guarded_paths(self, item):
+        assert limit == 3 and self is root, "constructed a terminal conditional tree"
+        return original(self, item)
+
+    monkeypatch.setattr(fp._Tree, "paths", guarded_paths)
+    groups = list(root.mine(limit))
+    expected = {}
+    for length in range(1, limit + 1):
+        for group in combinations(range(4), length):
+            count = sum(w for items, w in rows if set(group) <= set(items))
+            if count >= 3:
+                expected[group] = count
+    assert len(groups) == len(expected)
+    assert dict(groups) == expected
+    assert list(root.mine(limit)) == groups
+
+
+def test_terminal_weight_and_support_boundary():
+    # Prefixes split across nodes. The sum meets m although neither path does.
+    rows = [((0, 1, 3), 2), ((0, 2, 3), 2), ((0, 1), 3), ((0, 2), 3)]
+    tree = fp._Tree(rows, 4)
+    assert len(tree.header[3]) == 2
+    assert dict(tree.mine(2)) == {
+        (0,): 10,
+        (1,): 5,
+        (2,): 5,
+        (3,): 4,
+        (0, 1): 5,
+        (0, 2): 5,
+        (0, 3): 4,
+    }
+
+
 def _competing_writer(model, directory, barrier, results):
     barrier.wait(timeout=30)
     try:

@@ -74,11 +74,28 @@ class _Tree:
             if prefix:
                 yield tuple(reversed(prefix)), node.count
 
+    def _last_extensions(self, item: int, group: Items) -> Iterator[WeightedPath]:
+        """Count the last projection directly. No deeper prefix order is needed."""
+        totals: dict[int, int] = {}
+        for node in self.header[item]:
+            weight = node.count
+            parent = node.parent
+            while parent is not None:
+                ancestor = parent.item
+                totals[ancestor] = totals.get(ancestor, 0) + weight
+                parent = parent.parent
+        # Preserve the reverse header order of a fully constructed conditional tree.
+        frequent = (i for i, n in totals.items() if n >= self.minimum)
+        for i in sorted(frequent, key=lambda i: (totals[i], -i)):
+            yield tuple(sorted((*group, i))), totals[i]
+
     def mine(self, limit: int, suffix: Items = ()) -> Iterator[WeightedPath]:
         for item in reversed(self.order):
             group = tuple(sorted((*suffix, item)))
             yield group, self.counts[item]
-            if len(group) < limit:
+            if len(group) + 1 == limit:
+                yield from self._last_extensions(item, group)
+            elif len(group) < limit:
                 # Use the original absolute threshold, even for tiny projections.
                 yield from _Tree(list(self.paths(item)), self.minimum).mine(limit, group)
 
@@ -226,6 +243,8 @@ class FPGrowth:
 
     model_id = "fpgrowth"
     model_version = "2"
+    # Optional aggregate-only observer for the train benchmark.
+    _progress = None
     capabilities = ModelCapabilities(False)
 
     def __init__(self, min_support: float = 0.05, min_confidence: float = 0.3, max_len: int = 2):
@@ -270,15 +289,31 @@ class FPGrowth:
         n, _ = train.mapping.shape
         if not n:
             raise ContractError("Empty user mapping")
+        progress = self._progress
+        if progress:
+            progress("baskets")
         rows = [(tuple(map(int, train.positive_basket(u))), 1) for u in range(n)]
+        if progress:
+            progress("root")
         tree = _Tree(rows, ceil(n * self._support))
         del rows
         counts = {}
+        if progress:
+            progress("mining", singles=len(tree.order), pairs=0, triples=0)
+        pairs = triples = 0
         for group, hits in tree.mine(self._length):
             if group in counts:
                 raise ContractError("Repeated frequent set")
             counts[group] = hits
+            if progress:
+                pairs += len(group) == 2
+                triples += len(group) == 3
+                if len(group) == 1 or len(counts) % 16384 == 0:
+                    progress("mining", pairs=pairs, triples=triples)
         del tree
+        accepted = 0
+        if progress:
+            progress("rules", pairs=pairs, triples=triples, accepted=0)
         for group, hits in counts.items():
             if len(group) == 1:
                 continue
@@ -286,7 +321,13 @@ class FPGrowth:
                 left = tuple(i for i in group if i != target)
                 total = counts[left]
                 if self._passes(hits, total):
+                    if progress:
+                        accepted += 1
+                        if accepted % 65536 == 0:
+                            progress("rules", accepted=accepted)
                     yield left, _Rule(target, hits, total)
+        if progress:
+            progress("sort_index", accepted=accepted)
 
     def _build(self, train: _History, metadata, rules) -> _State:
         singles = defaultdict(list)
