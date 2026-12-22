@@ -76,7 +76,8 @@ def _check_audit(
     audit_path = root / "reports/d02_protocol_readiness.json"
     audit = json.loads(audit_path.read_text(encoding="utf-8"))
     summary_path = root / "reports/d02_ml1m_summary.json"
-    _assert_equal("D02 summary checksum", sha256(summary_path), audit["eda_summary_sha256"])
+    summary_sha256 = sha256(summary_path)
+    _assert_equal("D02 summary checksum", summary_sha256, audit["eda_summary_sha256"])
     summary = json.loads(summary_path.read_text(encoding="utf-8"))
     _assert_equal("D02 source files", source["files"], summary["source_files"])
     _assert_equal(
@@ -168,7 +169,7 @@ def _check_audit(
     return {
         "status": "pass",
         "reference_sha256": sha256(audit_path),
-        "eda_summary_sha256": sha256(summary_path),
+        "eda_summary_sha256": summary_sha256,
         "cutoff_and_partition_counts_match": True,
         "train_catalog_and_positive_users_match": True,
         "eligibility_relevance_candidate_counts_match": True,

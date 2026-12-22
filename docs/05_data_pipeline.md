@@ -52,6 +52,30 @@ Smoke sử dụng archive toy và tạo đủ JSON, 10 figures. AI hỗ trợ ph
 và cập nhật hướng dẫn, TV1 review độc lập. Không chạy lại audit ML1M, full regression
 hoặc đọc nhãn test thật.
 
+### S04 — Data preparation simplification
+
+D03 gọi `cohort_audit(..., include_profiles=False)` để giữ đối chiếu độc lập giữa
+CSR và số eligible users, relevant pairs, candidate totals, đồng thời cung cấp đủ
+thống kê cohort đã có trong manifest. Bỏ việc tính các profile cohort, chênh lệch
+trung bình chuẩn hóa và phân tầng activity trong bước prepare. Audit lịch sử vẫn
+dùng mặc định đầy đủ. `_check_audit()` tái sử dụng SHA-256 summary đã kiểm tra.
+
+Hai JSON evidence D02 vẫn cần thiết để xác minh source, protocol snapshot, cutoff
+và số liệu tham chiếu đã duyệt. Giữ mọi đối chiếu split/cohort, kiểm tra trực tiếp,
+schema và fingerprint. Việc tính lại thống kê cohort cơ bản một lần mỗi partition
+phục vụ cả kiểm chứng và `EvaluationPartition.statistics`. Hash mã nguồn thuộc
+provenance, còn `processed_fingerprint` phụ thuộc identity và artifact hashes.
+Prepared bundle hiện có vẫn dùng trực tiếp qua D04 loaders.
+
+Kiểm chứng với Python 3.12 cho `test_preparation.py`, `test_shared_contract.py` và
+`test_prepare_pipeline.py` đạt 29 tests. Fixture synthetic của cả primary và dev70
+khớp S03 về artifact hashes, identity, các ma trận, thống kê cohort, candidate và
+relevant IDs. D03 mới dùng lại được bundle synthetic do code S03 tạo. Hai train
+bundle ML1M hiện có đọc thành công, fingerprint khớp report D03 lịch sử và một
+checkpoint sidecar tương thích metadata. Ruff và git diff --check đạt. AI hỗ trợ
+thay đổi và kiểm chứng local, TV1 review độc lập. Không tái tạo prepared ML1M,
+chạy audit D02 đầy đủ, full regression hoặc mở nhãn test thật.
+
 ```text
 data/processed/ml1m/<protocol_id>/
   manifest.json

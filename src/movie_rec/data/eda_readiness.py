@@ -41,8 +41,10 @@ def cohort_audit(
     prior: pd.DataFrame,
     threshold: int,
     k_values: list[int],
+    *,
+    include_profiles: bool = True,
 ) -> dict:
-    """Independent set-based implementation of the proposed warm eligibility contract."""
+    """Count warm eligibility independently, with optional extended cohort profiles."""
     train_seen, train_pos, train_counts, train_sums, first, last = _histories(train, threshold)
     part_seen, part_pos, part_counts, _, _, _ = _histories(partition, threshold)
     prior_seen = train_seen if prior is train else _histories(prior, threshold)[0]
@@ -108,6 +110,71 @@ def cohort_audit(
 
     eligible = groups["eligible"]
     warm_active = active_users & train_users
+    exclusions = [
+        {
+            "reason": name,
+            "users": len(members),
+            "partition_events": sum(part_counts[u] for u in members),
+            "partition_positive_pairs": sum(len(part_pos.get(u, ())) for u in members),
+            "fraction_of_partition_users": ratio(len(members & active_users), len(active_users)),
+        }
+        for name, members in groups.items()
+    ]
+    assert sum(row["users"] for row in exclusions) == len(universe)
+    assert sum(row["partition_events"] for row in exclusions) == len(partition)
+    report = {
+        "universe_train_or_partition_users": len(universe),
+        "train_events": len(train),
+        "train_users": len(train_users),
+        "train_positive_users": len(positive_users),
+        "train_catalog_items": len(catalog),
+        "partition_events": len(partition),
+        "partition_users": len(active_users),
+        "partition_items": len(active_items),
+        "cold_users_vs_train": len(active_users - train_users),
+        "cold_items_vs_train": len(active_items - catalog),
+        "new_users_vs_prior": len(active_users - set(prior_seen)),
+        "new_items_vs_prior": len(active_items - prior_catalog),
+        "exclusive_exclusion_funnel": exclusions,
+        "nonexclusive_flags_among_partition_users": dict(flags),
+        "positive_pair_funnel": {
+            key: pair_funnel[key]
+            for key in (
+                "all_partition_positive_pairs",
+                "with_train_positive_history",
+                "also_in_train_catalog",
+                "previously_seen_excluded",
+                "relevant_pairs",
+            )
+        },
+        "eligible_users": len(eligible),
+        "eligible_fraction_of_partition_users": ratio(len(eligible), len(active_users)),
+        "eligible_fraction_of_train_positive_users": ratio(len(eligible), len(positive_users)),
+        "eligible_fraction_of_observed_warm_partition_users": ratio(
+            len(eligible), len(warm_active)
+        ),
+        "eligible_partition_events": sum(part_counts[u] for u in eligible),
+        "eligible_partition_event_fraction": ratio(
+            sum(part_counts[u] for u in eligible), len(partition)
+        ),
+        "eligible_relevant_pairs": sum(relevant_sizes.values()),
+        "distinct_relevant_items": len(relevant_items),
+        "relevant_items_per_eligible_user": distribution(relevant_sizes.values()),
+        "candidates_per_eligible_user": distribution(candidate_sizes.values()),
+        "total_candidate_scores": sum(candidate_sizes.values()),
+        "eligible_users_with_at_least_k_candidates": {
+            str(k): sum(n >= k for n in candidate_sizes.values()) for k in k_values
+        },
+        "eligible_users_with_at_least_k_relevant_items": {
+            str(k): sum(n >= k for n in relevant_sizes.values()) for k in k_values
+        },
+        "relevant_fraction_of_candidate_pairs": ratio(
+            sum(relevant_sizes.values()), sum(candidate_sizes.values())
+        ),
+    }
+    if not include_profiles:
+        return report
+
     cutoff = max(last.values(), default=0)
 
     def profile(members: set) -> dict:
@@ -190,71 +257,14 @@ def cohort_audit(
                 "candidate_pool": distribution(candidate_sizes[u] for u in included),
             }
         )
-    exclusions = [
+    report.update(
         {
-            "reason": name,
-            "users": len(members),
-            "partition_events": sum(part_counts[u] for u in members),
-            "partition_positive_pairs": sum(len(part_pos.get(u, ())) for u in members),
-            "fraction_of_partition_users": ratio(len(members & active_users), len(active_users)),
+            "profiles": profiles,
+            "standardized_mean_difference_eligible_vs_other_train_positive": metrics,
+            "train_positive_activity_bands": activity,
         }
-        for name, members in groups.items()
-    ]
-    assert sum(row["users"] for row in exclusions) == len(universe)
-    assert sum(row["partition_events"] for row in exclusions) == len(partition)
-    return {
-        "universe_train_or_partition_users": len(universe),
-        "train_events": len(train),
-        "train_users": len(train_users),
-        "train_positive_users": len(positive_users),
-        "train_catalog_items": len(catalog),
-        "partition_events": len(partition),
-        "partition_users": len(active_users),
-        "partition_items": len(active_items),
-        "cold_users_vs_train": len(active_users - train_users),
-        "cold_items_vs_train": len(active_items - catalog),
-        "new_users_vs_prior": len(active_users - set(prior_seen)),
-        "new_items_vs_prior": len(active_items - prior_catalog),
-        "exclusive_exclusion_funnel": exclusions,
-        "nonexclusive_flags_among_partition_users": dict(flags),
-        "positive_pair_funnel": {
-            key: pair_funnel[key]
-            for key in (
-                "all_partition_positive_pairs",
-                "with_train_positive_history",
-                "also_in_train_catalog",
-                "previously_seen_excluded",
-                "relevant_pairs",
-            )
-        },
-        "eligible_users": len(eligible),
-        "eligible_fraction_of_partition_users": ratio(len(eligible), len(active_users)),
-        "eligible_fraction_of_train_positive_users": ratio(len(eligible), len(positive_users)),
-        "eligible_fraction_of_observed_warm_partition_users": ratio(
-            len(eligible), len(warm_active)
-        ),
-        "eligible_partition_events": sum(part_counts[u] for u in eligible),
-        "eligible_partition_event_fraction": ratio(
-            sum(part_counts[u] for u in eligible), len(partition)
-        ),
-        "eligible_relevant_pairs": sum(relevant_sizes.values()),
-        "distinct_relevant_items": len(relevant_items),
-        "relevant_items_per_eligible_user": distribution(relevant_sizes.values()),
-        "candidates_per_eligible_user": distribution(candidate_sizes.values()),
-        "total_candidate_scores": sum(candidate_sizes.values()),
-        "eligible_users_with_at_least_k_candidates": {
-            str(k): sum(n >= k for n in candidate_sizes.values()) for k in k_values
-        },
-        "eligible_users_with_at_least_k_relevant_items": {
-            str(k): sum(n >= k for n in relevant_sizes.values()) for k in k_values
-        },
-        "relevant_fraction_of_candidate_pairs": ratio(
-            sum(relevant_sizes.values()), sum(candidate_sizes.values())
-        ),
-        "profiles": profiles,
-        "standardized_mean_difference_eligible_vs_other_train_positive": metrics,
-        "train_positive_activity_bands": activity,
-    }
+    )
+    return report
 
 
 def cutoff_sensitivity(
