@@ -1,6 +1,6 @@
 # M03 · FP-Growth và luật kết hợp cho gợi ý phim Top-K
 
-**M03-D.5–D.6 · Tích hợp FP-Growth v2 và NoRuleRate vào E01** · `feat/m03-fpgrowth` ·
+**M03-D.7 · Pilot validation ML-1M với FP-Growth v2 và POP** · `feat/m03-fpgrowth` ·
 model ID `fpgrowth` · mốc tích hợp `86da8b8`.
 
 Mục tiêu là đo xem các phim thường được cùng một người đánh giá tích cực
@@ -9,7 +9,7 @@ khỏi phần danh sách do Most Popular bổ sung. Mục 1–13 ghi lại thi�
 review trước khi code. Mục 14 ghi kết quả M03-B. Mục 15–16 ghi kết quả
 M03-C và thay đổi checkpoint v2. Mục 17 ghi baseline, mục 18 so sánh sau tối ưu
 và mục 19 ghi quy trình xác minh hai báo cáo. Mục 20 ghi tích hợp E01.
-Chưa chạy pilot validation ML-1M cho FP-Growth.
+Mục 21 ghi pilot validation trên commit `9a4d484`, chưa freeze.
 
 ## 1. Phạm vi và nguồn quyết định
 
@@ -1107,3 +1107,133 @@ nạp lại với partition tổng hợp, kiểm tra đích đã thấy và fall
 Toàn bộ suite sau đồng bộ main đạt 535 test. AI hỗ trợ tích hợp và viết
 regression test. Nhóm chưa xác nhận độc lập công thức và bằng chứng.
 D.7 dành cho pilot validation ML-1M. Đợt này chưa freeze hay mở test ML-1M.
+
+## 21. M03-D.7 · Pilot validation ML-1M
+
+### 21.1. Phạm vi và tái lập
+
+Ngày 22/12/2026 UTC, chạy tuần tự một lần cho mỗi model trên CPU với
+`warm_topk_v1`. FP-Growth v2 dùng support 0.05, confidence 0.30, max_len 2.
+POP v1 dùng cấu hình mặc định. Cả hai xác định, chỉ fit train, positive từ
+4 sao, loại mọi phim đã đánh giá và xếp toàn bộ ứng viên. Novelty dùng α = 1.
+Không tuning, chạy dev70, freeze hay mở test ML-1M. Nếu dùng kết quả để
+chọn cấu hình tại X01, tính ô pilot vào ngân sách 12 cấu hình.
+
+Hai lệnh đã dùng từ repo root, mỗi lệnh tạo một run mới khi tái lập.
+
+```powershell
+uv run --locked --extra eda --extra pipeline python -m movie_rec.evaluation data/processed/ml1m/warm_topk_v1 --model fpgrowth
+uv run --locked --extra eda --extra pipeline python -m movie_rec.evaluation data/processed/ml1m/warm_topk_v1 --model pop
+```
+
+Artifact local dưới `artifacts/ml1m/warm_topk_v1/` gồm hai thư mục
+`fpgrowth/20261222T045832Z-55336dd34843/` và `pop/20261222T045836Z-4c1f4198cdf6/`.
+Giữ checkpoint, Parquet và raw ID tại máy. Cả hai manifest ghi cùng
+commit `9a4d484b2e2e73005027a80cf4762fe944315c76`, processed fingerprint
+`515f4540dd4f562784b410c8423befa2b8d0a2565d3a4790b35db1795a30cf9c`
+và source hash `a530f6c49ffd31154cefb9598fc8e7756233e45ee846ab38864ef3945532b3b2`.
+Windows 11, Intel64 Family 6 Model 158, Python 3.12.10, NumPy 2.5.5,
+SciPy 1.18.1, pandas 3.1.2, PyArrow 26.0.1. Xem manifest để đối chiếu lock hash.
+
+### 21.2. Smoke trước pilot
+
+Sắp xếp ổn định user eligible theo số positive train tăng dần, chọn vị trí
+0, 246 và 491. Fit riêng, save rồi load. Điểm và kết quả Top-20 giống nhau
+sau reload. Điểm thuộc (0,1], đúng candidate, đủ 20 phim khác nhau chưa
+được user đánh giá. Đối chiếu thứ tự theo điểm giảm, ID tăng khi hòa,
+sau đó nối phim chưa có điểm theo popularity giảm và ID tăng.
+
+| Positive train | Ứng viên | Có điểm từ luật | Slot fallback@20 |
+|---:|---:|---:|---:|
+| 1 | 3658 | 5 | 15 |
+| 103 | 3533 | 100 | 0 |
+| 1209 | 2255 | 13 | 7 |
+
+### 21.3. Ranking trên 492 user eligible
+
+| Model | K | Precision | Recall | NDCG | Novelty (bit) |
+|---|---:|---:|---:|---:|---:|
+| FP-Growth | 5 | 0.128049 | 0.027073 | 0.129956 | 8.200912 |
+| POP | 5 | 0.122358 | 0.027832 | 0.130589 | 8.040860 |
+| FP-Growth | 10 | 0.116463 | 0.046069 | 0.125856 | 8.327958 |
+| POP | 10 | 0.113618 | 0.047749 | 0.126124 | 8.187647 |
+| FP-Growth | 20 | 0.104065 | 0.081921 | 0.125689 | 8.495464 |
+| POP | 20 | 0.097663 | 0.084029 | 0.123436 | 8.391963 |
+
+NDCG@10 của FP-Growth thấp hơn POP 0.00026734 (khoảng 0.21% tương đối,
+tính trước làm tròn). Trong so sánh theo user, FP-Growth cao hơn ở 97,
+bằng ở 281 và thấp hơn ở 114. Precision và Novelty cao hơn ở cả ba K,
+Recall thấp hơn cả ba K. Precision chia số hit cho K, Recall chia cho số
+phim relevant của từng user nên chênh lệch macro có thể trái dấu.
+NDCG@20 tăng 0.002253 nhưng metric chính vẫn là NDCG@10.
+
+### 21.4. Luật, fallback và độ phủ
+
+NoRuleRate = 0/492. Mỗi user có ít nhất một ứng viên được hỗ trợ.
+Luật cho điểm 39,790/1,680,231 lượt ứng viên (2.368%), POP cho điểm 100%.
+Chỉ một phần nhỏ catalog có điểm nhưng thường đủ để lấp Top-10.
+
+| K | User cần fallback | Slot fallback / thực trả | Slot từ luật | Phim phân biệt trước → sau | Coverage trước → sau | POP |
+|---:|---:|---:|---:|---:|---:|---:|
+| 5 | 1 (0.203%) | 4/2460 (0.163%) | 2456 | 98 → 98 | 2.676% → 2.676% | 82 (2.239%) |
+| 10 | 2 (0.407%) | 14/4920 (0.285%) | 4906 | 142 → 142 | 3.878% → 3.878% | 121 (3.304%) |
+| 20 | 8 (1.626%) | 59/9840 (0.600%) | 9781 | 190 → 206 | 5.188% → 5.625% | 184 (5.025%) |
+
+Mẫu số coverage là 3662 phim. POP không dùng fallback. Ở K=10, fallback
+không tăng số phim phân biệt trên toàn cohort. Tỷ trọng slot đo nguồn đề
+xuất, không đo đóng góp nhân quả vào NDCG. Tập luật chỉ có 211 đích nên
+coverage trước fallback bị giới hạn ở khoảng 5.76% với cấu hình này.
+
+### 21.5. Phân tích mô tả theo lịch sử
+
+Chia thứ tự ổn định ở mục 21.2 thành ba phần bằng nhau, giữ thứ tự D04
+khi hòa. Mốc 154 xuất hiện ở hai nhóm do đồng hạng. Mỗi nhóm có 164 user
+và NoRuleRate bằng 0.
+
+| Positive train | User cần fallback@10 | NDCG@10 FP-Growth | NDCG@10 POP |
+|---|---:|---:|---:|
+| 1–65 | 2 | 0.162136 | 0.172080 |
+| 66–154 | 0 | 0.116223 | 0.106262 |
+| 154–1209 | 0 | 0.099210 | 0.100029 |
+
+Nhóm giữa tăng khoảng 0.00996, gần bù phần giảm 0.00994 ở nhóm ngắn.
+Nhóm dài giảm khoảng 0.00082. Chênh lệch tổng nhỏ che khuất sự khác
+nhau giữa các nhóm. Chưa kiểm định ý nghĩa thống kê hoặc khả năng khái
+quát ngoài cohort này. Không dùng nhóm để thay đổi protocol.
+
+### 21.6. Tài nguyên
+
+| Model | Fit (s) | Recommend (s) | ms/user | Evaluation (s) | Peak RSS (MiB) | Checkpoint (byte) |
+|---|---:|---:|---:|---:|---:|---:|
+| FP-Growth | 2.726346 | 1.837049 | 3.734 | 2.273694 | 201.66 | 349199 |
+| POP | 0.000343 | 5.005442 | 10.174 | 5.466219 | 154.08 | 36588 |
+
+Evaluation đã gồm recommend, tách khỏi fit. RSS là đỉnh toàn tiến trình.
+Thời gian một lượt cho thấy pilot chạy được trên máy này. Chưa đủ số lần
+đo để kết luận về tốc độ tương đối giữa hai thuật toán.
+
+### 21.7. Đối chứng độc lập
+
+1. Chạy `runner.verify_validation` trên từng thư mục, đối chiếu config với
+   `runner.resolve` và môi trường hiện hành tại thời điểm chạy. Hai file
+   Parquet đều có 1476 dòng, tập ID tại từng K khớp chính xác 492 user D04.
+2. Dùng ma trận positive train nhị phân X kiểu int64. Kiểm tra tổng cột
+   khớp popularity. Giữ cột có `20 * count >= n_users_train` rồi nhân
+   `X.T @ X` trên các cột này. Bỏ đường chéo. Với h là số đồng xuất hiện,
+   giữ cặp khi `20 * h >= n_users_train`, xét từng chiều i → j khi
+   `10 * h >= 3 * count[i]`. Khớp 7678 cặp, 9931 luật, 211 đích.
+   So toàn bộ (i, j, h, count[i]) với singles trong rules.npz, pairs rỗng.
+3. Load checkpoint với train. Cho mỗi user, trừ phim đã đánh giá khỏi
+   catalog, lấy max h/count[i] trên các antecedent positive cho từng đích
+   hợp lệ. Mapping điểm khớp adapter đã load ở cả 492 user. Đếm mapping
+   rỗng để kiểm chứng NoRuleRate. Dựng hai ranking trực tiếp theo mục 21.2
+   và thứ tự POP, không dùng hàm xếp hạng E01 cho phép đối chứng.
+4. Từ relevant validation và các prefix, tính lại số hit/K, hit/số relevant,
+   DCG nhị phân chia IDCG và trung bình −log₂((pop+1)/(Σpop+3662)).
+   Sai số tuyệt đối lớn nhất so với Parquet xấp xỉ 3.55 × 10⁻¹⁵,
+   dưới ngưỡng 10⁻¹². Macro khớp JSON qua verifier. Đếm lại user,
+   slot, tổng candidate có điểm và hợp các phim trước/sau fallback ở từng K.
+
+Đối chứng dùng chung loader và nhãn validation D04, không phải một split
+độc lập. AI hỗ trợ thực thi, đối chứng và tổng hợp. TV2 và nhóm cần xác
+nhận công thức, evidence local và cách diễn giải trước khi bàn giao.
