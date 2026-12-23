@@ -28,8 +28,8 @@ Chưa biết tên/thời hạn thật; TV1/TV2/TV3 là placeholders. PM là vai 
 | X01 tune+lock config+run test | all | M01–M07, E01 | shared frozen protocol/results for eight models |
 | X02 cohort/error analysis | TV2+all | X01 | charts + limitations |
 | W01 Streamlit demo | TV1 UI, TV3 serving, TV2 charts | E01 first, X01 final | no fake outputs/missing artifact graceful |
-| X03 20M extension | all | X01 | choose 2–3 with RAM pilot; retrain |
-| R01 final report/reproduce/release | PM+all | X01,X02,W01 | one clean clone reproduction, evidence |
+| X03 20M extension | all | X01 | Deferred, outside final ML1M release scope |
+| R01 final report/reproduce/release | PM+all | X01,X02,W01 | clean-clone locked setup, D03 bundle, X02 replay, W01 smoke, regression and CI |
 
 ## Development stages for remaining model adapters
 
@@ -46,7 +46,7 @@ Additional audit, security-hardening, scalability or optimization milestones are
 
 ### Current implementation status
 
-Tình trạng theo lịch sử merge trong repository (main đã merge PR #9, #10 và #11) và registry E01. Phạm vi tám model theo [D014](12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
+Tình trạng theo lịch sử merge trong repository (main đã merge PR #9, #10, #11 và #12) và registry E01. Phạm vi tám model theo [D014](12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
 
 | Task | Trạng thái |
 |---|---|
@@ -60,12 +60,14 @@ Tình trạng theo lịch sử merge trong repository (main đã merge PR #9, #1
 | M04 `ease` | EASE v1 đã bàn giao, chạy pilot validation ML-1M, merge PR #10 và đăng ký E01. [Evidence](methods/ease.md) |
 | M05 `bpr` | BPR-MF v1 đã đăng ký E01, hoàn thành GPU validation trên shared D03 và merge PR #11. [Evidence](methods/bpr.md) |
 | M06 `lightgcn` | LightGCN v1 đã đăng ký E01, hoàn thành GPU validation trên shared D03 và merge PR #11. [Evidence](methods/lightgcn.md) |
-| X01 | COMPLETED — 12/12 final test run. [Kết quả](x01_final_results.md). |
-| X02 | COMPLETED — phân tích benchmark, activity cohort, trade-off, research questions và figures. [Phân tích](x02_research_analysis.md); review độc lập trước báo cáo cuối. |
+| X01 | COMPLETED, PR #12 merged — 12/12 final test run. [Kết quả](x01_final_results.md). |
+| X02 | COMPLETED, PR #12 merged — phân tích benchmark, activity cohort, trade-off, research questions và figures. [Phân tích](x02_research_analysis.md). |
 | W01-A | APPROVED — [Thiết kế demo Streamlit](10_demo.md). |
-| W01-B | W01 READY FOR REVIEW — 8/8 checkpoint smoke, 3 trang, regression E01/D04. [Evidence](10_demo.md#6-w01-b--implementation-và-evidence). |
+| W01-B | COMPLETED, PR #12 merged — 8/8 checkpoint smoke, 3 trang, regression E01/D04. [Evidence](10_demo.md#6-w01-b--implementation-và-evidence). |
+| X03 | DEFERRED — MovieLens 20M ngoài phạm vi final release. |
+| R01 | READY FOR FINAL RELEASE — clean clone D03 khớp X01, X02 replay 75/75 dòng và 4/4 PNG, W01 8/8 checkpoint, 601 regression tests. [Bàn giao](r01_final_release.md). PM review và xác nhận release. |
 
-TV1 đã chấp thuận S01–S05 về checkpoint, EDA, data preparation và hướng dẫn dự án. PR #9 đã merge tại `dbff163`, PR #11 tại `9d1756c`. Tuning thuộc X01, serving thuộc W01. Xem [ghi nhận quyết định](12_decisions.md#s01s04--engineering-simplification).
+TV1 đã chấp thuận S01–S05 về checkpoint, EDA, data preparation và hướng dẫn dự án. PR #9 đã merge tại `dbff163`, PR #11 tại `9d1756c`, PR #12 tại `7e7b17f`. Tuning thuộc X01, serving thuộc W01. Xem [ghi nhận quyết định](12_decisions.md#s01s04--engineering-simplification).
 
 Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
 M0: charter, EDA pilot, lock split + APIs. M1: evaluator+POP complete; then parallel models. M2: all models unit+smoke, validation tuning. M3: freeze/test and analysis. M4: demo/report; 20M only if budget available. Suggested 4–6 weeks if team capacity supports; confirm with course deadline. Cross-review TV1->TV3->TV2->TV1; no self-approval.
