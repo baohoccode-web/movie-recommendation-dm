@@ -10,7 +10,7 @@ Tên Anh: Personalized Top-K Movie Recommendation: A Comparative Data Mining Stu
 - Mở rộng 20M sau khi hoàn thành 1M; không gộp ID, không lấy 20M thay benchmark chính.
 
 ## Phạm vi
-Phạm vi đã duyệt gồm Most Popular, ItemCF, Content, FP-Growth, BPR-MF, EASE, LightGCN và UserCF. Quyết định D014 bổ sung UserCF vào bảy model ban đầu của D002, giữ nguyên các phương pháp và phân công hiện có. UserCF thuộc M07 (TV1), FP-Growth thuộc M03 (TV2). FP-Growth v2 và EASE v1 đã merge qua PR #8 và #10. PR #11 bổ sung BPR-MF và LightGCN v1, đăng ký đủ 8/8 adapter E01 trên nhánh tích hợp, chờ merge review.
+Phạm vi đã duyệt gồm Most Popular, ItemCF, Content, FP-Growth, BPR-MF, EASE, LightGCN và UserCF. Quyết định D014 bổ sung UserCF vào bảy model ban đầu của D002, giữ nguyên các phương pháp và phân công hiện có. Xem [Roadmap](08_roles_and_roadmap.md) cho nhiệm vụ và tình trạng triển khai.
 
 UserCF đối chiếu với ItemCF để khảo sát ảnh hưởng của neighborhood theo user và theo item tới ranking, coverage, novelty và chi phí. Hai phương pháp sử dụng cùng positive train và giao thức đánh giá.
 

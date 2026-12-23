@@ -2,15 +2,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
-import shutil
-import tempfile
 from collections.abc import Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from fractions import Fraction
-from io import BytesIO
 from numbers import Integral, Real
 from pathlib import Path
 from typing import Self
@@ -258,47 +254,35 @@ class UserCF:
             directory.exists() and (not directory.is_dir() or any(directory.iterdir()))
         ):
             raise FileExistsError("UserCF requires a new or empty artifact directory.")
-        directory.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=".usercf-", dir=directory.parent) as temporary:
-            stage = Path(temporary) / "checkpoint"
-            stage.mkdir()
-            matrix = state.similarity
-            matrix_path = stage / "similarity.npz"
+        directory.mkdir(parents=True, exist_ok=True)
+        matrix = state.similarity
+        matrix_path = directory / "similarity.npz"
+        with matrix_path.open("xb") as stream:
             np.savez_compressed(
-                matrix_path, data=matrix.data, indices=matrix.indices, indptr=matrix.indptr,
+                stream, data=matrix.data, indices=matrix.indices, indptr=matrix.indptr,
                 shape=np.asarray(matrix.shape, dtype=np.int64),
             )
-            metadata_path = stage / "model_metadata.json"
-            state.metadata.save(metadata_path)
-            params = {
-                "format_version": "1",
-                "orientation": "query-user-row",
-                "neighborhood_size": self.neighborhood_size,
-                "shrinkage": self.shrinkage,
-                "min_support": self.min_support,
-                "block_size": self.block_size,
-                "input_fingerprint": _input_fingerprint(state.mapping, state.history),
-                "matrix_sha256": sha256(matrix_path),
-                "metadata_sha256": sha256(metadata_path),
-            }
-            params["manifest_fingerprint"] = canonical_hash(params)
-            (stage / "parameters.json").write_text(
-                json.dumps(params, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
-            )
-            # Publish the manifest last. An interrupted publication cannot load
-            # and exclusive creation prevents overwriting another checkpoint.
-            directory.mkdir(exist_ok=True)
-            if directory.is_symlink() or any(directory.iterdir()):
-                raise FileExistsError("UserCF requires a new or empty artifact directory.")
-            for name in ("similarity.npz", "model_metadata.json", "parameters.json"):
-                with (stage / name).open("rb") as source, (directory / name).open("xb") as dest:
-                    shutil.copyfileobj(source, dest)
+        metadata_path = directory / "model_metadata.json"
+        state.metadata.save(metadata_path)
+        params = {
+            "format_version": "1",
+            "orientation": "query-user-row",
+            "neighborhood_size": self.neighborhood_size,
+            "shrinkage": self.shrinkage,
+            "min_support": self.min_support,
+            "block_size": self.block_size,
+            "input_fingerprint": _input_fingerprint(state.mapping, state.history),
+            "matrix_sha256": sha256(matrix_path),
+            "metadata_sha256": sha256(metadata_path),
+        }
+        params["manifest_fingerprint"] = canonical_hash(params)
+        # Write parameters last so incomplete saves cannot be loaded.
+        with (directory / "parameters.json").open("x", encoding="utf-8") as stream:
+            json.dump(params, stream, indent=2, sort_keys=True, allow_nan=False)
+            stream.write("\n")
 
     @classmethod
     def load(cls, directory: Path, train: TrainBundle) -> Self:
-        names = ("model_metadata.json", "similarity.npz", "parameters.json")
-        if directory.is_symlink() or any((directory / name).is_symlink() for name in names):
-            raise ContractError("UserCF checkpoint cannot contain symbolic links.")
         metadata_path = directory / "model_metadata.json"
         metadata = ModelArtifactMetadata.load_for_train(
             metadata_path, train, model_id=cls.model_id, model_version=cls.model_version,
@@ -307,13 +291,11 @@ class UserCF:
         try:
             params = json.loads((directory / "parameters.json").read_text(encoding="utf-8"))
             fingerprint = params.pop("manifest_fingerprint")
-            metadata_bytes = metadata_path.read_bytes()
             if (
                 fingerprint != canonical_hash(params)
                 or params.pop("format_version") != "1"
                 or params.pop("orientation") != "query-user-row"
-                or params.pop("metadata_sha256") != hashlib.sha256(metadata_bytes).hexdigest()
-                or json.loads(metadata_bytes) != asdict(metadata)
+                or params.pop("metadata_sha256") != sha256(metadata_path)
             ):
                 raise ValueError("UserCF artifact checksum or format mismatch.")
             matrix_digest = params.pop("matrix_sha256")
@@ -324,43 +306,17 @@ class UserCF:
             mapping, history, counts = _training_history(train)
             if input_fingerprint != _input_fingerprint(mapping, history):
                 raise ContractError("UserCF checkpoint mapping or positive history mismatch.")
-            # Decode the same immutable bytes checked by the manifest, even if
-            # the directory entry is replaced while a reader is loading it.
-            matrix_bytes = matrix_path.read_bytes()
-            if matrix_digest != hashlib.sha256(matrix_bytes).hexdigest():
+            if matrix_digest != sha256(matrix_path):
                 raise ValueError("UserCF artifact checksum mismatch.")
-            with np.load(BytesIO(matrix_bytes), allow_pickle=False) as archive:
+            with np.load(matrix_path, allow_pickle=False) as archive:
                 if sorted(archive.files) != ["data", "indices", "indptr", "shape"]:
                     raise ValueError("Unexpected UserCF matrix arrays.")
                 arrays = {name: archive[name] for name in archive.files}
         except (OSError, ValueError, TypeError, KeyError, AttributeError, BadZipFile, EOFError) as exc:
             raise ContractError(f"Cannot read UserCF artifact: {exc}") from exc
         matrix = model._restore_similarity(arrays, counts)
-        model._verify_retained_votes(matrix, history, counts)
         model._state = _FittedState(metadata, mapping, history, matrix)
         return model
-
-    def _verify_retained_votes(
-        self, matrix: csr_matrix, history: csr_matrix, counts: np.ndarray,
-    ) -> None:
-        # Check only persisted edges. One item-axis mask bounds dense workspace.
-        liked = np.zeros(history.shape[1], dtype=np.int32)
-        for user in range(len(counts)):
-            start, end = matrix.indptr[user:user + 2]
-            if start == end:
-                continue
-            targets = matrix.indices[start:end]
-            left, right = history.indptr[user:user + 2]
-            items = history.indices[left:right]
-            liked[items] = 1
-            co = (history[targets] @ liked).astype(np.float64)
-            liked[items] = 0
-            if np.any(co < self.min_support):
-                raise ContractError("UserCF retained edge lacks the declared co-positive support.")
-            expected = co / np.sqrt(float(counts[user]) * counts[targets])
-            expected *= co / (co + self.shrinkage)
-            if not np.array_equal(expected.astype(np.float32), matrix.data[start:end]):
-                raise ContractError("UserCF retained weights disagree with train and parameters.")
 
     def _restore_similarity(self, arrays: dict[str, np.ndarray], counts: np.ndarray) -> csr_matrix:
         users = len(counts)

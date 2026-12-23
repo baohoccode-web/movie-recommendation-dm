@@ -1,4 +1,7 @@
 # Decision log
+
+Statuses record the decisions and reviews at their respective milestones. See the [roadmap](08_roles_and_roadmap.md#current-implementation-status) for current implementation status.
+
 | ID | Status | Decision | Rationale |
 |---|---|---|---|
 | D001 | agreed | 1M primary; 20M independent stretch | stable benchmark + local |
@@ -22,8 +25,20 @@ New entries: date, author, old/new choice, evidence, impact, approving reviewers
 
 ### D014 — M07 scope and roadmap reconciliation
 
+Historical record at M07-A.2, before the subsequent adapter and E01 merges.
+
 21/12/2026, TV1 approval supplied in M07-A.2. AI-assisted documentation records the approved scope extension of D002. M03-A design and M03-A.1 roadmap audit are historical evidence accepted by TV1. The revised roadmap retains the original seven benchmark methods and adds M07 UserCF (TV1, model ID `usercf`). X01 depends on the completed M01–M07 tasks and E01. Existing D01–D05 evidence and D04 interface versions are preserved. UserCF pilot defaults remain K=50, lambda=10, minimum support=1 and block_size=256, with CPU sparse CSR, binary cosine, co-positive shrinkage and similarity-weighted sum.
 
 After preflight fetch, main is `e235b20729439e0fff1be86a4c36388aae48edf1` and E01 is unchanged at `be13a3f1feb54a009cfebb0ee5601d5bb2209fe7` on `origin/feat/e01-evaluation-pipeline`, unmerged. The planned benchmark JSON membership can list all eight models independently of executable adapters. E01 `runner.py` lines 22 and 25–33 require runtime `MODELS` membership as well as benchmark membership before loading model config (lines 63–65). The CLI obtains choices from `MODELS`. Add `usercf` to the planned list now and defer actual adapter/config development to M07-B and executable E01 registration to M07-D/E, after implementation and independent correctness audit. TV2/E01 integration stays pending. The same ML-1M protocol, cohort, candidate filtering, metrics, fallback, validation selection and shared tuning budget apply. Test remains reserved for frozen final evaluation.
 
 AI assistance recorded repository preflight, registration safety inspection and scope documentation. TV1 has approved D014 and the provisional design. TV1 approval of the reconciled deliverable is required before M07-B.
+
+### S01–S04 — Engineering simplification
+
+TV1 approved the following maintenance decisions on `refactor/simplify-tv1`. D014, D04 and the E01 evaluation protocol continue to apply.
+
+- S01 and S02 — direct checkpoint writes for [UserCF](methods/usercf.md#s01--checkpoint-simplification) and [ItemCF](methods/itemcf.md#s02--đơn-giản-hóa-checkpoint), compatible with the existing formats.
+- S03 — routine EDA and extended historical verification remain separate. See [D02 evidence dependency](05_data_pipeline.md#d02-evidence-dependency-s03).
+- S04 — skip extended cohort profiles during preparation and retain the approved D02 evidence checks. See [data preparation simplification](05_data_pipeline.md#s04--data-preparation-simplification).
+
+S05 consolidates active guidance in the [README](../README.md), [roadmap](08_roles_and_roadmap.md#current-implementation-status), [method notes](methods/README.md) and [quality gates](13_quality.md), retaining historical evidence. TV1 approved S01–S05, merged via PR #9 at `dbff163`.

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-import shutil
-import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from fractions import Fraction
@@ -222,41 +220,31 @@ class ItemCF:
             directory.exists() and (not directory.is_dir() or any(directory.iterdir()))
         ):
             raise FileExistsError("ItemCF requires a new or empty artifact directory.")
-        directory.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=".itemcf-", dir=directory.parent) as temporary:
-            stage = Path(temporary) / "checkpoint"
-            stage.mkdir()
-            matrix = state.similarity
-            matrix_path = stage / "similarity.npz"
+        directory.mkdir(parents=True, exist_ok=True)
+        matrix = state.similarity
+        matrix_path = directory / "similarity.npz"
+        with matrix_path.open("xb") as stream:
             np.savez_compressed(
-                matrix_path, data=matrix.data, indices=matrix.indices, indptr=matrix.indptr,
+                stream, data=matrix.data, indices=matrix.indices, indptr=matrix.indptr,
                 shape=np.asarray(matrix.shape, dtype=np.int64),
             )
-            metadata_path = stage / "model_metadata.json"
-            state.metadata.save(metadata_path)
-            params = {
-                "format_version": "1",
-                "orientation": "source-row",
-                "neighborhood_size": self.neighborhood_size,
-                "shrinkage": self.shrinkage,
-                "block_size": self.block_size,
-                "input_fingerprint": _input_fingerprint(state.mapping, state.history),
-                "matrix_sha256": sha256(matrix_path),
-                "metadata_sha256": sha256(metadata_path),
-            }
-            params["manifest_fingerprint"] = canonical_hash(params)
-            (stage / "parameters.json").write_text(
-                json.dumps(params, indent=2, sort_keys=True, allow_nan=False) + "\n", encoding="utf-8"
-            )
-            # D04 callers may create an empty checkpoint directory before save.
-            # Exclusive file creation prevents overwrite, and the manifest is published
-            # last so an interrupted save cannot be loaded as a completed checkpoint.
-            directory.mkdir(exist_ok=True)
-            if directory.is_symlink() or any(directory.iterdir()):
-                raise FileExistsError("ItemCF requires a new or empty artifact directory.")
-            for name in ("similarity.npz", "model_metadata.json", "parameters.json"):
-                with (stage / name).open("rb") as source, (directory / name).open("xb") as dest:
-                    shutil.copyfileobj(source, dest)
+        metadata_path = directory / "model_metadata.json"
+        state.metadata.save(metadata_path)
+        params = {
+            "format_version": "1",
+            "orientation": "source-row",
+            "neighborhood_size": self.neighborhood_size,
+            "shrinkage": self.shrinkage,
+            "block_size": self.block_size,
+            "input_fingerprint": _input_fingerprint(state.mapping, state.history),
+            "matrix_sha256": sha256(matrix_path),
+            "metadata_sha256": sha256(metadata_path),
+        }
+        params["manifest_fingerprint"] = canonical_hash(params)
+        # Write parameters last so incomplete saves cannot be loaded.
+        with (directory / "parameters.json").open("x", encoding="utf-8") as stream:
+            json.dump(params, stream, indent=2, sort_keys=True, allow_nan=False)
+            stream.write("\n")
 
     @classmethod
     def load(cls, directory: Path, train: TrainBundle) -> Self:

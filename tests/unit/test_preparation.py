@@ -2,6 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from movie_rec.data.eda_readiness import cohort_audit
 from movie_rec.data.negative_sampling import NegativeSampler
 from movie_rec.data.preparation import (
     GENRE_LABELS,
@@ -120,6 +121,30 @@ def test_validation_test_candidates_and_cold_start(toy):
         train.negative_pool(0), [1, 3]
     )  # Held-out positives do not alter BPR pool.
     assert train.observed[0, 1] == train.observed[0, 3] == 0
+
+
+def test_preparation_cohort_statistics_without_extended_profiles(toy):
+    frames, movies = toy
+    _, evaluation = build_bundles(frames, movies, 4, [1, 2])
+    prior = frames["train"]
+    extended = {
+        "profiles",
+        "standardized_mean_difference_eligible_vs_other_train_positive",
+        "train_positive_activity_bands",
+    }
+    for name in ("validation", "test"):
+        full = cohort_audit(frames["train"], frames[name], prior, 4, [1, 2])
+        reduced = cohort_audit(
+            frames["train"], frames[name], prior, 4, [1, 2], include_profiles=False
+        )
+        assert extended <= full.keys()
+        assert reduced == {key: value for key, value in full.items() if key not in extended}
+        assert all(
+            value == full[key]
+            for key, value in evaluation[name].statistics.items()
+            if key in full
+        )
+        prior = pd.concat([prior, frames[name]], ignore_index=True)
 
 
 def test_exact_temporal_boundaries_completeness_and_sensitivity():

@@ -8,8 +8,7 @@ import numpy as np
 import pytest
 from test_usercf import TRAIN, make_bundles
 
-from movie_rec.contracts import ContractError, ModelArtifactMetadata
-from movie_rec.models import usercf
+from movie_rec.contracts import ContractError
 from movie_rec.models.usercf import UserCF
 
 
@@ -38,52 +37,29 @@ def test_missing_checkpoint_member(fitted, tmp_path, missing):
         UserCF.load(tmp_path, train)
 
 
-@pytest.mark.parametrize("failed_member", ["similarity.npz", "model_metadata.json", "parameters.json"])
-def test_failed_publication_and_recovery(fitted, tmp_path, monkeypatch, failed_member):
+def test_failed_save_and_recovery(fitted, tmp_path, monkeypatch):
     train, model = fitted
     directory = tmp_path / "failed"
-    original = usercf.shutil.copyfileobj
 
-    def interrupt(source, destination):
-        if destination.name.endswith(failed_member):
-            destination.write(source.read(8))
-            raise OSError("injected interrupted copy")
-        original(source, destination)
+    def interrupt(destination, **arrays):
+        destination.write(b"partial")
+        raise OSError("injected interrupted save")
 
     with monkeypatch.context() as patch:
-        patch.setattr(usercf.shutil, "copyfileobj", interrupt)
+        patch.setattr(np, "savez_compressed", interrupt)
         with pytest.raises(OSError, match="interrupted"):
             model.save(directory)
-    assert not list(tmp_path.glob(".usercf-*"))
     with pytest.raises(ContractError):
         UserCF.load(directory, train)
     with pytest.raises(FileExistsError):
         model.save(directory)
     recovery = tmp_path / "recovery"
     model.save(recovery)
-    assert_same(model, UserCF.load(recovery, train), train)
-
-
-def test_stage_failure_and_stale_stage(fitted, tmp_path, monkeypatch):
-    train, model = fitted
-    directory = tmp_path / "checkpoint"
-    stale = tmp_path / ".usercf-stale"
-    stale.mkdir()
-    (stale / "partial").write_bytes(b"truncated")
-    with monkeypatch.context() as patch:
-        def fail(*args, **kwargs):
-            raise OSError("staging failed")
-        patch.setattr(np, "savez_compressed", fail)
-        with pytest.raises(OSError, match="staging failed"):
-            model.save(directory)
-    assert not directory.exists()
-    assert list(tmp_path.glob(".usercf-*")) == [stale]
-    model.save(directory)
-    before = {p.name: p.read_bytes() for p in directory.iterdir()}
+    before = {p.name: p.read_bytes() for p in recovery.iterdir()}
     with pytest.raises(FileExistsError):
-        model.save(directory)
-    assert before == {p.name: p.read_bytes() for p in directory.iterdir()}
-    assert_same(model, UserCF.load(directory, train), train)
+        model.save(recovery)
+    assert before == {p.name: p.read_bytes() for p in recovery.iterdir()}
+    assert_same(model, UserCF.load(recovery, train), train)
 
 
 def test_repeated_roundtrips_and_concurrent_readers(fitted, tmp_path):
@@ -112,7 +88,7 @@ def test_concurrent_writers_and_reader_before_manifest(fitted, tmp_path, monkeyp
     original_open = type(directory).open
 
     def synchronized_open(path, mode="r", *args, **kwargs):
-        if path.parent == directory and mode == "xb":
+        if path.parent == directory and mode in ("xb", "x"):
             if path.name == "similarity.npz":
                 barrier.wait()
             if path.name == "parameters.json":
@@ -155,41 +131,14 @@ def test_partial_generation_replacement(fitted, tmp_path):
     assert_same(other, UserCF.load(first, train), train)
 
 
-def test_archive_replaced_after_checksum(fitted, tmp_path, monkeypatch):
+def test_mixed_train_metadata(fitted, tmp_path):
     train, model = fitted
     first, second = tmp_path / "first", tmp_path / "second"
     model.save(first)
-    other = UserCF(neighborhood_size=1)
-    other.fit(train)
-    other.save(second)
-    original_load = np.load
-
-    def replace_before_decompression(source, *args, **kwargs):
-        (first / "similarity.npz").write_bytes((second / "similarity.npz").read_bytes())
-        return original_load(source, *args, **kwargs)
-
-    monkeypatch.setattr(np, "load", replace_before_decompression)
-    # The decoded archive must be the very bytes covered by the manifest checksum.
-    assert_same(model, UserCF.load(first, train), train)
-    with pytest.raises(ContractError):
-        UserCF.load(first, train)
-
-
-def test_metadata_replaced_after_validation(fitted, tmp_path, monkeypatch):
-    train, model = fitted
-    first, second = tmp_path / "first", tmp_path / "second"
-    model.save(first)
+    other_train = replace(train, metadata=replace(train.metadata, train_split_fingerprint="other"))
     other = UserCF(neighborhood_size=2)
-    other.fit(replace(train, metadata=replace(train.metadata, train_split_fingerprint="other")))
+    other.fit(other_train)
     other.save(second)
-    original = ModelArtifactMetadata.load_for_train
-
-    def replace_after_validation(*args, **kwargs):
-        metadata = original(*args, **kwargs)
-        for member in ("model_metadata.json", "similarity.npz", "parameters.json"):
-            (first / member).write_bytes((second / member).read_bytes())
-        return metadata
-
-    monkeypatch.setattr(ModelArtifactMetadata, "load_for_train", replace_after_validation)
+    (first / "model_metadata.json").write_bytes((second / "model_metadata.json").read_bytes())
     with pytest.raises(ContractError):
-        UserCF.load(first, train)
+        UserCF.load(first, other_train)

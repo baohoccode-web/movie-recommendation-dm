@@ -64,3 +64,5 @@ fingerprint như [BPR-MF](bpr.md#hạn-chế).
 ## Tích hợp PR #11 sau PR #10
 
 Xem [kiểm chứng công thức, shared bundle, fingerprint pilot và full pytest](bpr.md#tích-hợp-pr-11-sau-pr-10). Smoke CPU một epoch trên bundle D03 chính thức đã fit, save/load và đánh giá toàn bộ 492 user validation thành công. [Validation GPU trên D03](bpr.md#validation-gpu-trên-shared-bundle-d03-23122026) đã hoàn thành run `20261223T082930Z-e53551dbc970` với 15 epochs, hai lớp và seed 42 trên RTX 4050. TV3 còn kiểm tra độc lập công thức, test và evidence. Tuning thuộc X01 và serving thuộc W01.
+
+**Trạng thái sau PR #9.** Khi tích hợp PR #11 với main `dbff163`, TV1 xác nhận evidence GPU validation đã được review. Run và cấu hình ở trên được giữ nguyên. PR #11 chờ final merge.
