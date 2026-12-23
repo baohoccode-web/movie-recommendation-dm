@@ -1,6 +1,6 @@
 # M03 · FP-Growth và luật kết hợp cho gợi ý phim Top-K
 
-**M03-E.1 · Bàn giao FP-Growth v2, chờ review** · `feat/m03-fpgrowth` ·
+**M03-E.1 · FP-Growth v2 đã merge qua PR #8** · `feat/m03-fpgrowth` ·
 model ID `fpgrowth` · mốc tích hợp `86da8b8`.
 
 Mục tiêu là đo xem các phim thường được cùng một người đánh giá tích cực
