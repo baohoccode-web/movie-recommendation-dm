@@ -41,4 +41,4 @@ TV1 approved the following maintenance decisions on `refactor/simplify-tv1`. D01
 - S03 — routine EDA and extended historical verification remain separate. See [D02 evidence dependency](05_data_pipeline.md#d02-evidence-dependency-s03).
 - S04 — skip extended cohort profiles during preparation and retain the approved D02 evidence checks. See [data preparation simplification](05_data_pipeline.md#s04--data-preparation-simplification).
 
-S05 consolidates active guidance in the [README](../README.md), [roadmap](08_roles_and_roadmap.md#current-implementation-status), [method notes](methods/README.md) and [quality gates](13_quality.md), retaining historical evidence. TV1 approved S01–S05 for PR #9 review.
+S05 consolidates active guidance in the [README](../README.md), [roadmap](08_roles_and_roadmap.md#current-implementation-status), [method notes](methods/README.md) and [quality gates](13_quality.md), retaining historical evidence. TV1 approved S01–S05, merged via PR #9 at `dbff163`.

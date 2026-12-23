@@ -17,10 +17,12 @@ from movie_rec.data.prepared_io import (
 from movie_rec.evaluation.evaluator import _evaluate, _test_scope
 from movie_rec.experiments.artifacts import digest, environment, finish, inventory, read, write
 from movie_rec.experiments.evidence import verify_evidence
+from movie_rec.models.bpr import BPRMF
 from movie_rec.models.content import ContentBased
 from movie_rec.models.ease import EASE
 from movie_rec.models.fpgrowth import FPGrowth
 from movie_rec.models.itemcf import ItemCF
+from movie_rec.models.lightgcn import LightGCN
 from movie_rec.models.pop import MostPopular
 from movie_rec.models.usercf import UserCF
 
@@ -31,6 +33,8 @@ MODELS = {
     "ease": (EASE, EASE.model_version),
     "fpgrowth": (FPGrowth, FPGrowth.model_version),
     "usercf": (UserCF, UserCF.model_version),
+    "bpr": (BPRMF, BPRMF.model_version),
+    "lightgcn": (LightGCN, LightGCN.model_version),
 }
 
 

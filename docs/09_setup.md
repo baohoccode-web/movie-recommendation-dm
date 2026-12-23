@@ -1,5 +1,7 @@
 # Local setup
 Windows PowerShell / Linux; Python 3.12; uv recommended. Follow the [README quick start](../README.md#bắt-đầu). On OneDrive use `uv sync --locked --group dev --extra eda --extra pipeline --link-mode copy` if hardlinks fail. Alternative: create and activate a venv and run `python -m pip install -e ".[dev,eda,pipeline]"` (uv lock preferred). Select tests for the task according to [quality gates](13_quality.md).
+
+Use `--extra neural` for BPR-MF/LightGCN training and the full test suite. Run `uv run --locked --extra eda --extra pipeline --extra neural pytest` for the full suite. With pip, include `neural` in the extras when needed. GPU pilot setup and evidence are in [BPR-MF](methods/bpr.md#validation-gpu-trên-shared-bundle-d03-23122026).
 Device: RTX 4050 6GB + Core 5 210H (user machine); other members hardware TBD. CPU required basic smoke. GPU only advanced models. Check PyTorch/CUDA compatibility from official docs before locking. Do not assume CUDA/driver environment from scaffold. Train sequentially, track GPU peak, batch, seed, CPU RAM.
 Dependency strategy: keep bootstrap minimal, add per feature packages in PR; use optional extras for classical, neural, demo. Pin/commit lockfile changes with the relevant dependency PR; record platform-specific CUDA index. See [E01](methods/e01.md) for training and validation through the registered adapters. No credentials or .env in Git.
 

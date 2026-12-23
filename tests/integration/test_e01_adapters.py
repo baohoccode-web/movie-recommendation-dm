@@ -63,7 +63,7 @@ def prepared(tmp_path):
 
 @pytest.mark.parametrize(("model_id", "version", "validation_fallback"), [
     ("pop", "1", 0), ("itemcf", "2", 1), ("content", "1", 0), ("usercf", "1", 1),
-    ("fpgrowth", "2", 1), ("ease", "1", 1),
+    ("fpgrowth", "2", 1), ("ease", "1", 1), ("bpr", "1", 1), ("lightgcn", "1", 1),
 ])
 def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fallback):
     root = tmp_path / "runs"
@@ -72,7 +72,7 @@ def test_integrated_runner(prepared, tmp_path, model_id, version, validation_fal
         "pop", "itemcf", "content", "fpgrowth", "ease", "bpr", "lightgcn", "usercf",
     ]
     assert benchmark["novelty_alpha"] == 1
-    assert set(runner.MODELS) == {"pop", "itemcf", "content", "fpgrowth", "usercf", "ease"}
+    assert set(runner.MODELS) == set(benchmark["models"])
     adapter, registered_version = runner.MODELS[model_id]
     assert registered_version == version
 

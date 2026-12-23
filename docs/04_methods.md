@@ -6,9 +6,9 @@ Phạm vi D014 gồm tám model. Xem [Roadmap](08_roles_and_roadmap.md) cho phâ
 | itemcf | cosine giữa cột item binary, co-positive shrinkage, weighted sum | neighbors 20/50/100, shrinkage · [ItemCF](methods/itemcf.md) | sparse co-occurrence |
 | content | multi-hot genres và user profile từ liked movies, cosine | none, genres và L2 cố định · [Content](methods/content.md) | ít metadata, cold user |
 | fpgrowth | luật từ giỏ phim positive train, mỗi luật có một phim đích | pilot min_support 0.05, min_confidence 0.30, max_len 2 · [FP-Growth](methods/fpgrowth.md) | nhiều luật khi hạ ngưỡng, có thể thiếu đích hợp lệ |
-| bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg | sampling, overfit |
+| bpr | p_u dot q_i, pairwise logistic loss | dim 32/64/128, lr, reg · [BPR-MF](methods/bpr.md) | sampling, overfit |
 | ease | closed-form item relation regularized | pilot λ = 500, dự kiến X01 100/500/1000 · [EASE](methods/ease.md) | O(I²) RAM, solve O(I³) |
-| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg | sparse graph memory, popularity |
+| lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg · [LightGCN](methods/lightgcn.md) | sparse graph memory, popularity |
 | usercf | cosine giữa hàng user binary, co-positive shrinkage, weighted sum | [UserCF](methods/usercf.md) | dense user overlap, weak support, popularity bias |
 Không xem dải trên là optimal; pilot xác nhận ngân sách và search grid.
 

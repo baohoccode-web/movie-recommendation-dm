@@ -24,6 +24,8 @@ pipeline = [
     "pyarrow>=18",
     "scipy>=1.14",
 ]
+neural = ["torch>=2.11"]
+
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]
 

@@ -15,7 +15,7 @@ uv sync --locked --group dev --extra eda --extra pipeline
 uv run --locked python -m movie_rec
 ```
 
-Xem [setup](docs/09_setup.md) khi cần xử lý môi trường. Chạy kiểm thử phù hợp với task theo [quality gates](docs/13_quality.md).
+Xem [setup](docs/09_setup.md) khi cần xử lý môi trường. Thêm extra `neural` khi huấn luyện BPR-MF/LightGCN hoặc chạy full pytest. Chạy kiểm thử phù hợp với task theo [quality gates](docs/13_quality.md).
 
 ### Chuẩn bị dữ liệu khi cần
 
