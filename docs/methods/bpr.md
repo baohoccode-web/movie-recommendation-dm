@@ -61,7 +61,7 @@ uv run --locked --extra eda --extra pipeline --extra neural python -m movie_rec.
 
 ## Hạn chế
 
-Mới chạy một seed, chưa tinh chỉnh dim và reg, chưa chạy GPU. Fingerprint bundle của lần chạy
+Ở pilot ban đầu, mới chạy một seed, chưa tinh chỉnh dim và reg, chưa chạy GPU. Fingerprint bundle của lần chạy
 thử là `791dfbb4…`, khác `515f4540…` của D03, dù Most Popular cho cùng kết quả với E01.
 Cần chạy lại trên bundle chung trước X01.
 
@@ -75,4 +75,17 @@ Kiểm tra trên main `eca3ab7` cho thấy loss dùng log-sigmoid của hiệu h
 
 **Fingerprint pilot.** `processed_fingerprint` hash toàn bộ identity gồm source, config, cutoff, schema, split/mapping fingerprints và inventory artifact theo byte. Revision code và lock hash được lưu trong provenance, không trực tiếp thuộc identity. Cùng số user hoặc cùng điểm POP chưa đủ để xác nhận hai bundle có identity giống nhau. TV1 xác nhận không còn artifacts của pilot `791dfbb4…`, nên không tiếp tục điều tra nguyên nhân. Bảng pilot trước đó giữ nguyên như evidence lịch sử; validation mới dùng shared bundle D03 chính thức.
 
-Full pytest sau integration đạt 604 test (9 test latent và toàn bộ 8 adapter qua E01 synthetic); Ruff và `uv lock --check` đạt. GPU pilot do TV3 thực hiện trước X01, tuning thuộc X01 và serving thuộc W01. Nhãn test MovieLens không được mở.
+Full pytest sau integration đạt 604 test (9 test latent và toàn bộ 8 adapter qua E01 synthetic); Ruff và `uv lock --check` đạt. Tuning thuộc X01 và serving thuộc W01. Nhãn test MovieLens không được mở.
+
+### Validation GPU trên shared bundle D03 (23/12/2026)
+
+AI chạy đúng một validation run mỗi model trên revision integration `5115bca9f0db9097384e4cd7525eab274d430045`, fingerprint D03 ở trên, cùng 492 user và K=5/10/20. Dùng params mặc định trong `configs/models/{bpr,lightgcn}.json`, chỉ chọn `device=cuda` tại runtime. Seed 42, dim 64, reg 0.0001; BPR-MF 20 epochs, lr 0.001, batch 2048; LightGCN 15 epochs, lr 0.005, batch 8192, hai lớp. Windows, Python 3.12.16, RTX 4050 Laptop GPU (6 GB), driver 621.47, PyTorch 2.16.0+cu132 (CUDA 13.2), một luồng CPU OpenBLAS/OMP/MKL. Kiểm tra CUDA dense matmul và sparse CSR backward đều đạt trước khi chạy.
+
+| Model | Run ID | NDCG@10 | Recall@10 | Precision@10 | Novelty@10 | Coverage@10 sau fallback | Fit (s) | Evaluation (s) | Peak VRAM cấp phát bởi PyTorch (MiB) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BPR-MF | `20261223T082910Z-0d17fc7df95c` | 0.143535 | 0.064007 | 0.125407 | 8.873581 | 0.144457 | 22.06 | 3.13 | 30.63 |
+| LightGCN | `20261223T082930Z-e53551dbc970` | 0.149367 | 0.067129 | 0.128659 | 8.848029 | 0.127526 | 11.40 | 3.03 | 93.04 |
+
+Artifacts local của mỗi run tại `artifacts/ml1m/warm_topk_v1/<model_id>/<run_id>/`, gồm `manifest.json`, `config.json`, `metrics.json`, `logs/timing.json`, checkpoint và `per_user.parquet`. E01 `verify_validation` đạt cho cả hai; tập raw user IDs ở mỗi K khớp `eligible_user_ids` của D04 validation. Manifest ghi revision, fingerprint, CUDA/device, phiên bản thư viện runtime, thời gian thực và peak VRAM. Không freeze hoặc mở nhãn test MovieLens.
+
+Để tái lập GPU, dùng wheel Windows chính thức `torch==2.16.0+cu132` từ `https://download.pytorch.org/whl/cu132` và các CUDA runtime theo metadata wheel trong môi trường riêng. Lần này wheel và runtime đặt ở thư mục tạm, thêm các thư mục DLL `nvidia/cu13/bin/x86_64`, `nvidia/cudnn/bin`, `nvidia/cusparselt/bin` vào PATH tiến trình. Gọi E01 `runner.run` trên bundle D03; wrapper runtime chọn `device=cuda` trong config resolved, ghi phiên bản Torch/CUDA và GPU vào environment, ghi `torch.cuda.max_memory_allocated()` vào manifest lúc finish. File config mặc định trên Git giữ nguyên. GPU pilot hoàn thành, evidence chờ TV3 kiểm tra độc lập. Việc chọn cấu hình và so sánh chính thức thuộc X01.
