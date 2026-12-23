@@ -25,6 +25,7 @@ pipeline = [
     "scipy>=1.14",
 ]
 neural = ["torch>=2.11"]
+demo = ["streamlit>=1.50"]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]

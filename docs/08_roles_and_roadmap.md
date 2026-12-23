@@ -46,23 +46,26 @@ Additional audit, security-hardening, scalability or optimization milestones are
 
 ### Current implementation status
 
-Tình trạng theo lịch sử merge trong repository (main đã merge PR #9 và #10) và registry E01 trên nhánh tích hợp PR #11. Phạm vi tám model theo [D014](12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
+Tình trạng theo lịch sử merge trong repository (main đã merge PR #9, #10 và #11) và registry E01. Phạm vi tám model theo [D014](12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
 
 | Task | Trạng thái |
 |---|---|
 | D01–D05 | Data Foundation đã merge (PR #1), D01–D04 được TV1 phê duyệt kỹ thuật. Dùng lại bundle tương thích theo [D04](15_shared_data_contract.md). |
-| E01 | Đã merge (PR #3), tích hợp 8/8 adapter trên PR #11, gồm NoRuleRate cho FP-Growth. Xem [yêu cầu hiện hành trước X01](methods/e01.md#yêu-cầu-hiện-hành-trước-x01--engineering-alignment). |
+| E01 | Đã merge (PR #3), tích hợp đủ 8/8 adapter sau PR #11, gồm NoRuleRate cho FP-Growth. Xem [yêu cầu hiện hành trước X01](methods/e01.md#yêu-cầu-hiện-hành-trước-x01--engineering-alignment). |
 | M01 `pop` | Đã triển khai, merge PR #2 và đăng ký E01. [Evidence](methods/pop.md) |
 | M02 `itemcf` | Đã triển khai, merge PR #4 và đăng ký E01. [Evidence](methods/itemcf.md) |
 | M02 `content` | Content-A/B/C được TV1 duyệt, Content-D đã bàn giao, merge PR #7 và đăng ký E01. [Evidence](methods/content.md) |
 | M07 `usercf` | Đã triển khai, merge PR #5 và đăng ký E01. [Evidence](methods/usercf.md) |
 | M03 `fpgrowth` | FP-Growth v2 đã bàn giao, chạy pilot validation ML-1M, merge PR #8 và đăng ký E01. [Evidence](methods/fpgrowth.md) |
 | M04 `ease` | EASE v1 đã bàn giao, chạy pilot validation ML-1M, merge PR #10 và đăng ký E01. [Evidence](methods/ease.md) |
-| M05 `bpr` | BPR-MF v1 đã đăng ký E01 và hoàn thành GPU validation trên shared D03; evidence đã review, chờ merge PR #11. [Evidence](methods/bpr.md) |
-| M06 `lightgcn` | LightGCN v1 đã đăng ký E01 và hoàn thành GPU validation trên shared D03; evidence đã review, chờ merge PR #11. [Evidence](methods/lightgcn.md) |
-| X01 | Chưa hoàn thành benchmark ranking chính thức. |
+| M05 `bpr` | BPR-MF v1 đã đăng ký E01, hoàn thành GPU validation trên shared D03 và merge PR #11. [Evidence](methods/bpr.md) |
+| M06 `lightgcn` | LightGCN v1 đã đăng ký E01, hoàn thành GPU validation trên shared D03 và merge PR #11. [Evidence](methods/lightgcn.md) |
+| X01 | COMPLETED — 12/12 final test run. [Kết quả](x01_final_results.md). |
+| X02 | COMPLETED — phân tích benchmark, activity cohort, trade-off, research questions và figures. [Phân tích](x02_research_analysis.md); review độc lập trước báo cáo cuối. |
+| W01-A | APPROVED — [Thiết kế demo Streamlit](10_demo.md). |
+| W01-B | W01 READY FOR REVIEW — 8/8 checkpoint smoke, 3 trang, regression E01/D04. [Evidence](10_demo.md#6-w01-b--implementation-và-evidence). |
 
-TV1 đã chấp thuận S01–S05 về checkpoint, EDA, data preparation và hướng dẫn dự án. PR #9 đã merge tại `dbff163`. PR #11 đã tích hợp main này và chờ final merge. Tuning thuộc X01, serving thuộc W01. Xem [ghi nhận quyết định](12_decisions.md#s01s04--engineering-simplification).
+TV1 đã chấp thuận S01–S05 về checkpoint, EDA, data preparation và hướng dẫn dự án. PR #9 đã merge tại `dbff163`, PR #11 tại `9d1756c`. Tuning thuộc X01, serving thuộc W01. Xem [ghi nhận quyết định](12_decisions.md#s01s04--engineering-simplification).
 
 Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
 M0: charter, EDA pilot, lock split + APIs. M1: evaluator+POP complete; then parallel models. M2: all models unit+smoke, validation tuning. M3: freeze/test and analysis. M4: demo/report; 20M only if budget available. Suggested 4–6 weeks if team capacity supports; confirm with course deadline. Cross-review TV1->TV3->TV2->TV1; no self-approval.

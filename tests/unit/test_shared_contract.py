@@ -7,7 +7,11 @@ import pytest
 from movie_rec.contracts import BundleMetadata, ContractError, ModelCapabilities, UnknownEntityError
 from movie_rec.data.negative_sampling import NegativeSampler
 from movie_rec.data.preparation import build_bundles, build_train
-from movie_rec.evaluation.recommendation import recommend_with_fallback, summarize_fallback
+from movie_rec.evaluation.recommendation import (
+    recommend_from_train,
+    recommend_with_fallback,
+    summarize_fallback,
+)
 
 
 def events(rows):
@@ -176,6 +180,29 @@ def test_supported_first_fallback_and_audit(bundles):
         summarize_fallback([first, replace(second, k=3)], val)
     with pytest.raises(ContractError, match="mixes"):
         summarize_fallback([first], bundles[2])
+
+
+def test_train_only_recommendation_reuses_ranking(bundles):
+    train, val, _ = bundles
+    scorer = DummyScorer({700: -3, 500: -3})
+    result = recommend_from_train(train, scorer, 10, 20)
+    assert scorer.calls == [(10, (200, 400, 500, 600, 700))]
+    assert result.partition == "demo_train"
+    assert result.model_items == (500, 700)
+    assert result.fallback_items == (400, 200, 600)
+    assert result.candidate_count == 5
+    assert result.item_ids == recommend_with_fallback(train, val, scorer, 10, 20).item_ids
+    # Warm train users can be selected even when they are outside validation eligibility.
+    assert not val.is_eligible(80)
+    assert recommend_from_train(train, DummyScorer({}), 80, 2).item_ids == (100, 400)
+    with pytest.raises(UnknownEntityError):
+        recommend_from_train(train, scorer, 999, 10)
+    with pytest.raises(ContractError, match="positive train"):
+        recommend_from_train(train, scorer, 40, 10)
+    with pytest.raises(ContractError, match="noncandidate"):
+        recommend_from_train(train, DummyScorer({300: 1}), 10, 10)
+    with pytest.raises(ContractError, match="zero-positive"):
+        recommend_from_train(train, DummyScorer({200: 1}), 10, 10)
 
 
 def test_empty_scores_and_legitimate_zero_positive_scores(bundles):

@@ -9,6 +9,7 @@ from movie_rec.contracts import (
     ContractError,
     ModelCapabilities,
     Scorer,
+    UnknownEntityError,
     require_bundle_metadata,
     require_compatible_bundles,
 )
@@ -54,6 +55,35 @@ def recommend_with_fallback(
     candidates = evaluation.candidate_ids(user_id)
     if not evaluation.is_eligible(user_id):
         raise ContractError("User is outside the primary warm eligible cohort.")
+    return _recommend_candidates(train, scorer, user_id, candidates, k, evaluation.name)
+
+
+def recommend_from_train(
+    train: TrainBundle, scorer: Scorer, user_id: int, k: int
+) -> RecommendationResult:
+    """Rank unseen train-catalog items for a user with positive train history."""
+    if not isinstance(k, Integral) or isinstance(k, bool) or k <= 0:
+        raise ValueError("k must be a positive integer")
+    require_bundle_metadata(train)
+    if not isinstance(user_id, Integral) or isinstance(user_id, bool):
+        raise TypeError("Raw user ID must be an integer.")
+    index = int(train.mapping.users.encode(user_id))
+    if index < 0:
+        raise UnknownEntityError("User is absent from the train mapping.")
+    if train.activity["user_positive_count"][index] == 0:
+        raise ContractError("User has no positive train history.")
+    candidates = tuple(train.mapping.items.decode(train.negative_pool(index)).tolist())
+    return _recommend_candidates(train, scorer, user_id, candidates, k, "demo_train")
+
+
+def _recommend_candidates(
+    train: TrainBundle,
+    scorer: Scorer,
+    user_id: int,
+    candidates: tuple[int, ...],
+    k: int,
+    partition: str,
+) -> RecommendationResult:
     candidate_set = set(candidates)
     returned = scorer.score(int(user_id), candidates)
     if not isinstance(returned, Mapping):
@@ -91,10 +121,10 @@ def recommend_with_fallback(
         counts = train.popularity[train.mapping.items.encode(remaining)]
         fallback_scores = dict(zip(remaining, counts.tolist(), strict=True))
         fallback = tuple(rank_candidates(fallback_scores, remaining, (), k - len(supported)))
-    metadata = require_bundle_metadata(evaluation)
+    metadata = require_bundle_metadata(train)
     return RecommendationResult(
         int(user_id),
-        evaluation.name,
+        partition,
         metadata.processed_fingerprint,
         int(k),
         len(candidates),
