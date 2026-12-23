@@ -1,7 +1,7 @@
 # Personalized Movie Recommendation — Data Mining
-Đồ án nhóm 3 người | MovieLens 1M (benchmark chính), MovieLens 20M (mở rộng).
+Đồ án nhóm 3 người | MovieLens 1M (benchmark chính).
 
-Xem [Roadmap](docs/08_roles_and_roadmap.md) để theo dõi phân công, trạng thái triển khai và các milestone còn lại.
+Xem [bàn giao R01](docs/r01_final_release.md) để tái lập môi trường, chuẩn bị shared bundle, sử dụng checkpoint và xem kết quả kiểm tra cuối. [Roadmap](docs/08_roles_and_roadmap.md) ghi phân công và trạng thái triển khai.
 
 ## Mục tiêu
 Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh bảy phương pháp với Most Popular dưới cùng giao thức, trong đó UserCF và ItemCF đối chiếu hai cách khai thác neighborhood trên positive train.
@@ -9,39 +9,46 @@ Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên l
 Tám phương pháp đã được duyệt gồm Most Popular, ItemCF, Content, FP-Growth, EASE, BPR-MF, LightGCN và UserCF. Xem [phương pháp và phạm vi benchmark](docs/04_methods.md) và [D014](docs/12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
 
 ## Bắt đầu
-Python 3.12, Git và uv (khuyến nghị). Từ thư mục gốc, cài môi trường đã khóa và kiểm tra package.
+Python 3.12, Git và uv 0.13.13. Clone main đã merge X01–X02–W01, rồi cài môi trường demo đã khóa.
+
 ```bash
-uv sync --locked --group dev --extra eda --extra pipeline
-uv run --locked python -m movie_rec
+git clone https://github.com/baohoccode-web/movie-recommendation-dm.git
+cd movie-recommendation-dm
+uv sync --locked --group dev --extra pipeline --extra demo
 ```
 
-Xem [setup](docs/09_setup.md) khi cần xử lý môi trường. Thêm extra `neural` khi huấn luyện BPR-MF/LightGCN hoặc chạy full pytest. Chạy kiểm thử phù hợp với task theo [quality gates](docs/13_quality.md).
+Xem [setup](docs/09_setup.md) nếu cần xử lý môi trường (OneDrive có thể cần `--link-mode copy`). Thêm extra `eda` cho script phân tích X02 và `neural` cho bộ regression đầy đủ. Demo sử dụng CPU với checkpoint đã lưu.
 
 ### Chuẩn bị dữ liệu khi cần
 
 Dùng lại prepared bundle local tương thích theo [D04](docs/15_shared_data_contract.md#1-chuẩn-bị-local-trên-máy-thành-viên). Nếu chưa có dữ liệu nguồn đã xác minh, đọc [điều khoản và hướng dẫn D01](docs/03_datasets.md#d01--tải-và-xác-minh-movielens-1m), rồi chạy:
 
 ```bash
-uv run python -m movie_rec.data
+uv run --locked --extra pipeline --extra demo python -m movie_rec.data
 ```
 
 Nếu chưa có prepared bundle primary tương thích, chạy D03 sau D01:
 
 ```bash
-uv run --locked --extra pipeline python -m movie_rec.data.prepare --protocol warm_topk_v1
+uv run --locked --extra pipeline --extra demo python -m movie_rec.data.prepare --protocol warm_topk_v1
 ```
 
-Kết quả lưu local dưới `data/processed/ml1m/<protocol_id>/`. Xem [data pipeline](docs/05_data_pipeline.md) để chuẩn bị sensitivity dev70, chạy EDA tùy chọn hoặc tái lập audit D02; sử dụng evidence D02 đã duyệt cho D03.
+Kết quả lưu local dưới `data/processed/ml1m/warm_topk_v1/`. Fingerprint phải khớp X01 (`515f4540…cf9c`). D03 sử dụng evidence D02 đã duyệt có sẵn trong repository.
 
-### Chạy thử trên validation
+### Chạy demo
 
-Ví dụ chạy Most Popular với bundle primary đã chuẩn bị, khi task cần thực hiện preliminary validation.
+Nhận tám checkpoint frozen và metadata tương ứng theo [bàn giao R01](docs/r01_final_release.md#2-shared-bundle-và-checkpoint-demo). Kiểm tra toàn bộ model rồi mở Streamlit.
 
 ```bash
-uv run --locked --extra pipeline python -m movie_rec.evaluation data/processed/ml1m/warm_topk_v1 --model pop
+uv run --locked --extra pipeline --extra demo python scripts/w01_smoke.py
+uv run --locked --extra pipeline --extra demo streamlit run apps/streamlit/app.py
 ```
 
-Xem [E01](docs/methods/e01.md) để chạy các adapter đã đăng ký. Chỉ thực hiện test chính thức trong X01 sau khi cấu hình được khóa và PM phê duyệt theo [giao thức đánh giá](docs/06_evaluation.md).
+Demo gồm Movie Recommendation, Model Comparison và Benchmark & Analysis. BPR-MF và LightGCN dùng seed 42 cho inference. Xem [hướng dẫn demo](apps/streamlit/README.md).
+
+## Kết quả nghiên cứu
+
+Benchmark X01 gồm 12 final test run, tám model và 990 eligible warm user. LightGCN có NDCG@10 cao nhất theo mean ba seed (0,243641). EASE đạt 0,241255 và dẫn Recall@10 (0,073290). POP đạt 0,208176 NDCG@10. Xem [bảng đầy đủ X01](docs/x01_final_results.md) và [phân tích, limitations, bốn biểu đồ X02](docs/x02_research_analysis.md). Final release tái sử dụng kết quả đã khóa, tái lập X02 từ artifact có sẵn và kiểm tra demo. MovieLens 20M nằm ngoài phạm vi release này.
 
 ## Đọc tài liệu theo thứ tự
 1. [Đề tài và phạm vi](docs/01_project_charter.md)
@@ -60,6 +67,7 @@ Xem [E01](docs/methods/e01.md) để chạy các adapter đã đăng ký. Chỉ 
 14. [Mẫu thí nghiệm](docs/14_experiment_template.md)
 15. [Shared Data Contract và team handover](docs/15_shared_data_contract.md)
 16. [Data Foundation release handover](docs/16_data_handover.md)
+17. [R01 final release handover](docs/r01_final_release.md)
 
 [Method notes và evidence triển khai](docs/methods/README.md) chứa công thức, cấu hình, kết quả và ghi chú từng adapter.
 
