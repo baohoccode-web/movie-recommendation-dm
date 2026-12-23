@@ -60,3 +60,7 @@ Một seed, chưa tinh chỉnh dim và reg, chưa chạy GPU hay đo VRAM. Bundl
 fingerprint như [BPR-MF](bpr.md#hạn-chế).
 
 **AI hỗ trợ:** Claude viết code, test, ghi chú và chạy thử. TV3 và reviewer chưa kiểm tra độc lập.
+
+## Tích hợp PR #11 sau PR #10
+
+Xem [kiểm chứng công thức, shared bundle, fingerprint pilot và full pytest](bpr.md#tích-hợp-pr-11-sau-pr-10). Smoke CPU một epoch trên bundle D03 chính thức đã fit, save/load và đánh giá toàn bộ 492 user validation thành công. TV3 còn kiểm tra độc lập công thức, test và evidence pilot. GPU pilot trước X01, tuning thuộc X01 và serving thuộc W01.

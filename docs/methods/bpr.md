@@ -66,3 +66,13 @@ thử là `791dfbb4…`, khác `515f4540…` của D03, dù Most Popular cho cù
 Cần chạy lại trên bundle chung trước X01.
 
 **AI hỗ trợ:** Claude viết code, test, ghi chú và chạy thử. TV3 và reviewer chưa kiểm tra độc lập.
+
+## Tích hợp PR #11 sau PR #10
+
+Kiểm tra trên main `eca3ab7` cho thấy loss dùng log-sigmoid của hiệu hai tích vô hướng và L2 trên embedding gốc theo batch. `sample_epoch` dùng positive train và `NegativeSampler` D04, loại mọi rating train khỏi pool âm. LightGCN dùng cạnh positive train hai chiều, chuẩn hóa bậc và trung bình các lớp từ 0 đến L. Các test tính tay, xác định seed CPU, L=0, học ranking, round-trip checkpoint và E01 synthetic của cả hai adapter đạt. AI hỗ trợ đối chiếu code và chạy test. TV3 sẽ kiểm tra độc lập công thức, test và evidence pilot sau integration.
+
+**Shared bundle.** Dùng trực tiếp `data/processed/ml1m/warm_topk_v1`, fingerprint D03 `515f4540dd4f562784b410c8423befa2b8d0a2565d3a4790b35db1795a30cf9c`, 5.400 user, 3.662 item, 463.021 cặp positive train và 492 user validation. `runner.resolve` chấp nhận manifest cho cả hai model. Smoke ở Windows, Python 3.12.16, PyTorch 2.16.0+cpu, một luồng OpenBLAS/OMP/MKL, dùng params trong configs model với `epochs=1` khi khởi tạo adapter từ registry. Fit train, kiểm tra loss hữu hạn, save/load và so điểm chính xác cho một user validation, rồi gọi E01 `evaluate` trên toàn bộ 492 user ở K=5/10/20. BPR-MF fit 3,29 s và LightGCN fit 9,97 s; cả hai PASS. Checkpoint tạm được xóa sau smoke; cấu hình pilot giữ nguyên. Đây là kiểm chứng tương thích, không phải kết quả tuning hay benchmark X01.
+
+**Fingerprint pilot.** `processed_fingerprint` hash toàn bộ identity gồm source, config, cutoff, schema, split/mapping fingerprints và inventory artifact theo byte. Revision code và lock hash được lưu trong provenance, không trực tiếp thuộc identity. Cùng số user hoặc cùng điểm POP chưa đủ để xác nhận hai bundle có identity giống nhau. TV1 xác nhận không còn artifacts của pilot `791dfbb4…`, nên không tiếp tục điều tra nguyên nhân. Bảng pilot trước đó giữ nguyên như evidence lịch sử; validation mới dùng shared bundle D03 chính thức.
+
+Full pytest sau integration đạt 604 test (9 test latent và toàn bộ 8 adapter qua E01 synthetic); Ruff và `uv lock --check` đạt. GPU pilot do TV3 thực hiện trước X01, tuning thuộc X01 và serving thuộc W01. Nhãn test MovieLens không được mở.

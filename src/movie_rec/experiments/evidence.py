@@ -3,11 +3,14 @@
 from dataclasses import asdict
 from math import isclose, isfinite
 from pathlib import Path
+from re import fullmatch
 
 import pandas as pd
 
 from movie_rec.contracts import BundleMetadata, ModelArtifactMetadata
+from movie_rec.data.prepared_io import canonical_hash
 from movie_rec.experiments.artifacts import read
+from movie_rec.models.ease import read_ease_weights
 
 METRICS = ("precision", "recall", "ndcg", "novelty")
 REQUIRED = {
@@ -57,10 +60,33 @@ def verify_evidence(directory: Path, manifest: dict, config: dict) -> None:
         ):
             raise ValueError("FP-Growth checkpoint disagrees with validation run")
     data = BundleMetadata(**config["data"])
+    report = read(directory / "metrics.json")
+    if model_id == "ease":
+        if not {"checkpoint/ease.json", "checkpoint/weights.npy"} <= files:
+            raise ValueError("Incomplete EASE checkpoint")
+        checkpoint = read(directory / "checkpoint/ease.json")
+        if not isinstance(checkpoint, dict) or not checkpoint:
+            raise ValueError("Invalid EASE checkpoint metadata")
+        expected_hash = checkpoint.pop("checkpoint_hash", None)
+        fingerprint = checkpoint.get("input_fingerprint")
+        sizes = [row["diagnostics"].get("catalog_size") for row in report["by_k"].values()]
+        if (
+            expected_hash != canonical_hash(checkpoint)
+            or checkpoint.get("version") != config["version"]
+            or checkpoint.get("params") != config["model"]["params"]
+            or checkpoint.get("sha256") != manifest["files"]["checkpoint/weights.npy"]
+            or checkpoint.get("dtype") != "float64"
+            or not isinstance(fingerprint, str)
+            or not fullmatch(r"[0-9a-f]{64}", fingerprint)
+            or not sizes
+            or any(type(n) is not int or n <= 0 or n != sizes[0] for n in sizes)
+            or checkpoint.get("shape") != [sizes[0], sizes[0]]
+        ):
+            raise ValueError("EASE checkpoint disagrees with validation run")
+        read_ease_weights(directory / "checkpoint/weights.npy", sizes[0])
     expected = ModelArtifactMetadata(model_id, config["version"], data)
     if read(directory / "checkpoint/model_metadata.json") != asdict(expected):
         raise ValueError("Checkpoint metadata disagrees with validation config")
-    report = read(directory / "metrics.json")
     timing = read(directory / "logs/timing.json")
     if (
         manifest["data"] != config["data"]

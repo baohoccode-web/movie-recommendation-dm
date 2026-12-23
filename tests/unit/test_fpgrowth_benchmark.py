@@ -3,6 +3,7 @@
 import importlib
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -11,6 +12,12 @@ import pytest
 def bench(monkeypatch):
     monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
     return importlib.import_module("benchmark_fpgrowth_train")
+
+
+@pytest.fixture
+def worker_memory(bench, monkeypatch):
+    # Small subprocess tests should be independent of host memory pressure.
+    monkeypatch.setattr(bench.psutil, "virtual_memory", lambda: SimpleNamespace(available=4 * 1024**3))
 
 
 def test_limits(bench):
@@ -38,7 +45,7 @@ def test_preflight(bench):
     assert bench.patterns([7, 7, 11], 2, 2)["rules"] == 6
 
 
-def test_timeout_stops_child(bench, tmp_path, monkeypatch):
+def test_timeout_stops_child(bench, tmp_path, monkeypatch, worker_memory):
     monkeypatch.setattr(bench, "stop_reason", lambda *args: "timeout")
     with pytest.raises(RuntimeError, match="timeout") as error:
         bench.guarded([sys.executable, "-c", "import time; time.sleep(20)"], tmp_path)
@@ -122,7 +129,7 @@ def test_audit_protocol_and_evidence(bench, tmp_path, monkeypatch, mismatch):
     assert not list(tmp_path.glob("m03-*"))
 
 
-def test_tree_rss_includes_real_interpreter(bench, tmp_path):
+def test_tree_rss_includes_real_interpreter(bench, tmp_path, worker_memory):
     record = bench.guarded(
         [
             sys.executable,

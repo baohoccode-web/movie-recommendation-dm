@@ -44,9 +44,7 @@ Additional audit, security-hardening, scalability or optimization milestones are
 
 ## Milestones (relative, không giả định deadline)
 
-D014 (TV1, M07-A.2) bổ sung M07 UserCF vào scope tám model. M03 FP-Growth vẫn thuộc TV2, M02 bao gồm ItemCF và Content, các task M01–M06 giữ nguyên phân công. Trên main, E01 đã tích hợp POP, ItemCF, UserCF và [Content](methods/content.md) sau PR #7.
-
-Nhánh M03 tích hợp [FP-Growth v2](methods/fpgrowth.md) vào E01, nâng tổng số adapter trên nhánh lên 5/8. TV2 đã có pilot validation ML-1M đối chiếu POP, đang bàn giao để review, chưa merge. EASE, BPR-MF và LightGCN còn trong kế hoạch. Nhóm sẽ chốt cách chọn cấu hình trước tuning X01. M07-B/C/D đã kiểm chứng độc lập trên D04. Xem [các việc E01 còn lại trước X01](methods/e01.md). Bằng chứng nghiên cứu M03-A và audit M03-A.1 được tiếp nhận làm provenance cho [thiết kế M07](methods/usercf.md).
+D014 (TV1, M07-A.2) bổ sung M07 UserCF vào scope tám model. M03 FP-Growth vẫn thuộc TV2, M02 bao gồm ItemCF và Content, các task M01–M06 giữ nguyên phân công. FP-Growth v2 và EASE v1 đã merge qua PR #8 và #10. PR #11 bổ sung [BPR-MF](methods/bpr.md) và [LightGCN](methods/lightgcn.md) v1, đăng ký đủ 8/8 adapter E01 trên nhánh tích hợp, chờ merge review. TV3 còn review độc lập công thức, test và evidence; GPU pilot trước X01, tuning thuộc X01, serving thuộc W01. Content đã merge qua PR #7 với [evidence Content](methods/content.md). M07-B/C/D đã kiểm chứng độc lập trên D04. Xem [các việc E01 còn lại trước X01](methods/e01.md). Bằng chứng nghiên cứu M03-A và audit M03-A.1 được tiếp nhận làm provenance cho [thiết kế M07](methods/usercf.md).
 
 Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
 M0: charter, EDA pilot, lock split + APIs. M1: evaluator+POP complete; then parallel models. M2: all models unit+smoke, validation tuning. M3: freeze/test and analysis. M4: demo/report; 20M only if budget available. Suggested 4–6 weeks if team capacity supports; confirm with course deadline. Cross-review TV1->TV3->TV2->TV1; no self-approval.

@@ -19,6 +19,7 @@ from movie_rec.experiments.artifacts import digest, environment, finish, invento
 from movie_rec.experiments.evidence import verify_evidence
 from movie_rec.models.bpr import BPRMF
 from movie_rec.models.content import ContentBased
+from movie_rec.models.ease import EASE
 from movie_rec.models.fpgrowth import FPGrowth
 from movie_rec.models.itemcf import ItemCF
 from movie_rec.models.lightgcn import LightGCN
@@ -29,6 +30,7 @@ MODELS = {
     "pop": (MostPopular, MostPopular.model_version),
     "itemcf": (ItemCF, ItemCF.model_version),
     "content": (ContentBased, ContentBased.model_version),
+    "ease": (EASE, EASE.model_version),
     "fpgrowth": (FPGrowth, FPGrowth.model_version),
     "usercf": (UserCF, UserCF.model_version),
     "bpr": (BPRMF, BPRMF.model_version),
