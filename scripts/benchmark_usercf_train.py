@@ -252,20 +252,7 @@ def worker(data, checkpoint, mode, block):
               "scipy": scipy.__version__, "pandas": pd.__version__,
               "threads": {key: os.environ.get(key) for key in THREADS}}
     if mode == "load":
-        from unittest.mock import patch
-
-        original = UserCF._verify_retained_votes
-        edge_seconds = []
-
-        def timed_edges(*args):
-            start = perf_counter()
-            result = original(*args)
-            edge_seconds.append(perf_counter() - start)
-            return result
-
-        with patch.object(UserCF, "_verify_retained_votes", timed_edges):
-            model, record["load"] = measure(lambda: UserCF.load(checkpoint, train))
-        record["edge_validation_s"] = sum(edge_seconds)
+        model, record["load"] = measure(lambda: UserCF.load(checkpoint, train))
     else:
         model = UserCF(block_size=block)
         _, record["fit"] = measure(lambda: model.fit(train))

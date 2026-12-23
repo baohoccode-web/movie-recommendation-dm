@@ -22,7 +22,7 @@ Các nhận định về việc còn thiếu trong từng mục phản ánh th�
 | Tài nguyên | Benchmark train, tối ưu và kiểm tra run2/run3 | 17–19 |
 | E01 | Đã đăng ký v2, NoRuleRate riêng trong JSON | 20 |
 | ML-1M | Pilot validation so với POP, chưa freeze | 21 |
-| Bàn giao | Chờ CI, reviewer độc lập và PM | 22 |
+| Bàn giao | Đã merge qua PR #8 | 22 |
 | X01 | Chưa tuning, chưa đánh giá test chính thức | 9, 22 |
 
 ## 1. Phạm vi và nguồn quyết định

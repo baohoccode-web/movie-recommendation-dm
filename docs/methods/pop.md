@@ -1,5 +1,7 @@
 # M01 — Most Popular (POP)
 
+**Sử dụng hiện hành.** Xem [E01](e01.md) cho runner validation và [Roadmap](../08_roles_and_roadmap.md#current-implementation-status) cho trạng thái adapter. Dùng lại prepared bundle tương thích theo [D04](../15_shared_data_contract.md). Phần smoke và final review bên dưới ghi evidence tại thời điểm M01, gồm các ghi nhận pending lúc đó.
+
 ## Cơ sở và vai trò baseline
 
 Most Popular xếp hạng phim theo tần suất được yêu thích trong lịch sử train chung.

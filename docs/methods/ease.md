@@ -1,6 +1,6 @@
 # M04 · EASE cho gợi ý phim Top-K
 
-**M04-D.1 · TV2 bàn giao EASE, chờ review** · Model ID `ease` · phiên bản `1`.
+**M04-D.1 · EASE v1 đã merge qua PR #10** · Model ID `ease` · phiên bản `1`.
 Mục 1–13 ghi thiết kế trên mốc M03 `b21225f`. Mục 14 ghi triển khai trên
 nhánh M04 từ main `86da8b8`. Mục 15–16 ghi review, sửa lỗi và kiểm tra
 lại. Mục 17–19 ghi phép đo riêng và kết quả M04-C. Mục 20 ghi sửa lỗi checkpoint. Mục 21 tổng hợp bằng chứng bàn giao.

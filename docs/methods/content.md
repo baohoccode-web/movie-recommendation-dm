@@ -1,9 +1,11 @@
 # Content-A/B/C/D · Content-based Filtering (M02)
 
-**Owner** TV1 · **Model ID** `content` · **Trạng thái** Content-D release candidate, 22/12/2026.
+**Owner** TV1 · **Model ID** `content` · **Evidence lịch sử** Content-D release candidate, 22/12/2026.
 TV1 đã duyệt Content-A (`b97dcb51c8e44e9c202698f7bb8dfd5ff1094402`),
 Content-B (`6f6c25d179304b277ff8246b64b11046cd405d87`) và Content-C
 (`ec8b69d099e98ae3d3223e1abfcc201090d3f642`).
+
+**Sử dụng hiện hành.** Xem [Roadmap](../08_roles_and_roadmap.md#current-implementation-status) cho trạng thái adapter sau handover, [E01](e01.md) cho validation và [quality gates](../13_quality.md) cho kiểm tra theo task. Dùng lại prepared bundle tương thích theo [D04](../15_shared_data_contract.md) và evidence Content-A/B/C/D bên dưới.
 
 ## Tổng quan và cơ sở học thuật
 

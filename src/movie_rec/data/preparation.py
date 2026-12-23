@@ -347,7 +347,9 @@ def build_evaluation(
     relevant = _binary_matrix(rows, columns, train.mapping.shape)
     eligible = np.flatnonzero(np.diff(relevant.indptr)).astype(np.int64)
     candidate_counts = train.mapping.shape[1] - np.diff(prior_observed.indptr)[eligible]
-    audit = cohort_audit(train_frame, partition, prior_frame, train.threshold, k_values)
+    audit = cohort_audit(
+        train_frame, partition, prior_frame, train.threshold, k_values, include_profiles=False
+    )
     actual = (len(eligible), relevant.nnz, int(candidate_counts.sum()))
     expected = (
         audit["eligible_users"],
