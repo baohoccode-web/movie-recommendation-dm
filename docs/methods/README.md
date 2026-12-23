@@ -6,5 +6,7 @@ See [method inventory](../04_methods.md), [current implementation status and ass
 - [Most Popular](pop.md)
 - [ItemCF](itemcf.md) — [S02 checkpoint workflow](itemcf.md#s02--đơn-giản-hóa-checkpoint)
 - [Content](content.md)
+- [FP-Growth](fpgrowth.md)
+- [EASE](ease.md)
 - [UserCF](usercf.md) — [S01 checkpoint workflow](usercf.md#s01--checkpoint-simplification)
 - [E01 evaluation and experiment runner](e01.md)

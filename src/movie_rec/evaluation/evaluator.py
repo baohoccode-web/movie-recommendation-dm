@@ -112,7 +112,7 @@ def _evaluate(
         for user in evaluation.eligible_user_ids
     ]
     recommendation_seconds = perf_counter() - start
-    return {
+    report = {
         "protocol_id": evaluation.protocol_id,
         "processed_fingerprint": evaluation.processed_fingerprint,
         "partition": evaluation.name,
@@ -121,3 +121,12 @@ def _evaluate(
         "novelty_alpha": novelty_alpha,
         "by_k": {int(k): aggregate_at_k(results, evaluation, k, information_bits=bits) for k in ks},
     }
+    if metadata.model_id == "fpgrowth":
+        # Aggregation has checked the complete, nonempty cohort. Use full candidate counts.
+        no_rule = sum(result.supported_candidate_count == 0 for result in results)
+        report["model_diagnostics"] = {
+            "no_rule_user_count": no_rule,
+            "users_evaluated": len(results),
+            "no_rule_rate": no_rule / len(results),
+        }
+    return report
