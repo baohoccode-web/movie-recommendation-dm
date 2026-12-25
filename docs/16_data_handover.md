@@ -1,10 +1,10 @@
 # D05 — Data Foundation handover
 
-TV1 đã phê duyệt kỹ thuật D04. TV2/TV3 review contract và PM duyệt PR trước merge. Contract `shared-data-v1`, schema và protocol theo [D04 specification](15_shared_data_contract.md). Báo cáo kiểm chứng tại [D05 readiness](../reports/d05_handover_readiness.md).
+TV1 đã phê duyệt kỹ thuật D04; Data Foundation đã merge trong PR #1. Tài liệu này giữ evidence và cách tái lập bàn giao dữ liệu. Xem [R01](r01_final_release.md) cho bàn giao release hiện hành. Contract `shared-data-v1`, schema và protocol theo [D04 specification](15_shared_data_contract.md). Báo cáo kiểm chứng tại [D05 readiness](../reports/d05_handover_readiness.md).
 
 ## Chuẩn bị trên máy thành viên
 
-Làm việc trên branch của task hiện tại, với Python 3.12 và uv. Đọc [điều khoản dataset](03_datasets.md) và chạy từ repo root. Dùng lại prepared bundle local tương thích theo [D04 §1](15_shared_data_contract.md#1-chuẩn-bị-local-trên-máy-thành-viên); chỉ thực hiện setup, acquisition và preparation khi cần. Branch PR `feat/d05-data-handover` và bộ lệnh đầy đủ tại D04 §1 dành cho tái lập nghiệm thu D05 lịch sử. Trên OneDrive nếu uv gặp lỗi hardlink, dùng `uv sync --link-mode copy --locked --group dev --extra eda --extra pipeline`. Data và model artifacts lưu local.
+Làm việc trên branch của task hiện tại, với Python 3.12 và uv. Đọc [điều khoản dataset](03_datasets.md) và chạy từ repo root. Dùng lại prepared bundle local tương thích theo [D04 §1](15_shared_data_contract.md#1-chuẩn-bị-local-trên-máy-thành-viên); chỉ thực hiện setup, acquisition và preparation khi cần. Tên branch PR lịch sử là `feat/d05-data-handover`; bộ lệnh đầy đủ tại D04 §1 dành cho tái lập nghiệm thu D05. Không cần fetch nhánh cũ để dùng bundle hiện hành. Trên OneDrive nếu uv gặp lỗi hardlink, dùng `uv sync --link-mode copy --locked --group dev --extra eda --extra pipeline`. Data và model artifacts lưu local.
 
 Nếu Windows gặp lỗi chứng chỉ khi tải archive, xem CA bundle ở [D01](03_datasets.md). Nếu pytest báo Access Denied trên thư mục Temp mặc định, dùng `uv run --locked --extra eda --extra pipeline pytest --basetemp artifacts/d05-test-tmp`. Dùng thư mục test riêng, pytest sẽ dọn basetemp khi chạy lại.
 

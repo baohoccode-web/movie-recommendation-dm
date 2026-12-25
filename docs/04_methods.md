@@ -1,4 +1,4 @@
-# Method plan (đã chốt phạm vi)
+# Các phương pháp gợi ý
 Phạm vi D014 gồm tám model. Xem [Roadmap](08_roles_and_roadmap.md) cho phân công và trạng thái adapter. Tất cả fit trên train và tune trên validation khi có hyperparameter cần chọn. Model tự tạo score cho candidates, không tự chia dữ liệu hoặc tự tính metric. Common input gồm positive user-item events >=4 và metadata. Nếu thực hiện extra explicit-rating setting, ghi riêng.
 | ID | Cơ chế | Hyperparameter đề xuất / method note | Rủi ro |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Phạm vi D014 gồm tám model. Xem [Roadmap](08_roles_and_roadmap.md) cho phâ
 | ease | closed-form item relation regularized | pilot λ = 500, dự kiến X01 100/500/1000 · [EASE](methods/ease.md) | O(I²) RAM, solve O(I³) |
 | lightgcn | normalized bipartite adjacency, aggregate embeddings | layers 1–3, dim 32/64, lr, reg · [LightGCN](methods/lightgcn.md) | sparse graph memory, popularity |
 | usercf | cosine giữa hàng user binary, co-positive shrinkage, weighted sum | [UserCF](methods/usercf.md) | dense user overlap, weak support, popularity bias |
-Không xem dải trên là optimal; pilot xác nhận ngân sách và search grid.
+Bảng ghi thiết kế và pilot defaults, không phải cấu hình final. Xem [cấu hình validation đã khóa](x01_c_final_config.md) và [kết quả test X01](x01_final_results.md).
 
 ## Most Popular
 Score là count positives train, gồm count 0 hợp lệ trong train catalog. Xem [POP](methods/pop.md) và [fallback D04](15_shared_data_contract.md).

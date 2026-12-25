@@ -1,6 +1,6 @@
-﻿"""Clean-checkout synthetic D04 adapter contract for planned E01 registration.
+﻿"""Clean-checkout synthetic D04 adapter contract for UserCF.
 
-Actual E01 runner and evaluator replay is explicitly run via e01_pinned_replay.py.
+The current E01 integration suite tests the merged registry and evaluator.
 """
 
 import json

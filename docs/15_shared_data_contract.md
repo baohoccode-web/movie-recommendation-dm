@@ -1,6 +1,6 @@
-# D04 Shared Data Contract — đề xuất chờ TV2/TV3 review
+# D04 — Shared Data Contract
 
-D03 đã được TV1 nghiệm thu tại commit `c851da4c48962ad41e9589e60fdd818bae24992a`. D04 bổ sung interface `shared-data-v1` trên schema và protocol D03. Mọi model dùng chung dữ liệu chuẩn bị sẵn. Thiết kế nghiên cứu và các cutoff đã được duyệt tại [D03 pipeline](05_data_pipeline.md) và [evaluation](06_evaluation.md).
+D03 đã được TV1 nghiệm thu tại commit `c851da4c48962ad41e9589e60fdd818bae24992a`. D04 bổ sung interface `shared-data-v1` trên schema và protocol D03. Mọi model dùng chung dữ liệu chuẩn bị sẵn. Contract đã được tích hợp trong release MovieLens 1M; phần kiểm tra lịch sử bên dưới giữ nguyên để tái lập. Xem [R01](r01_final_release.md) cho trạng thái và bàn giao hiện hành. Thiết kế nghiên cứu và các cutoff đã được duyệt tại [D03 pipeline](05_data_pipeline.md) và [evaluation](06_evaluation.md).
 
 ## 1. Chuẩn bị local trên máy thành viên
 
@@ -152,6 +152,8 @@ user_count, item_count = train.mapping.shape
 Positive pair phải tồn tại trong train positive CSR. Negative pool gồm mọi item train catalog user chưa từng rating trong train, kể cả held-out positive tương lai nếu chưa observed. Rating thấp là observed và bị loại khỏi pool. Dùng RNG NumPy riêng có seed, cùng seed và thứ tự call cho cùng kết quả. `count` là số mẫu, mặc định có replacement, cho phép `replace=False` nếu đủ pool. Empty pool hoặc count=0 trả empty `int64`; skip/report cặp train. Zero-positive user không có training pair; invalid pair/index/count báo lỗi. Không có dense U×I negative matrix. Với sorted seen indices, lấy uniform rank k trong unseen pool rồi cộng số seen indices trước phần tử thứ k. Binary search trên `seen - arange(len(seen))` xác định offset; chi phí theo observed row và số samples. TV3 tạo symmetric adjacency/normalization từ graph edges train-only, giữ isolated nodes. Đọc BPR/LightGCN references trong [methods](04_methods.md) và [references](11_references.md); D04 chỉ xác minh input.
 
 ## 8. Review trước D05
+
+Phần dưới ghi trạng thái lịch sử khi D04 được đề xuất, không phải danh sách việc còn mở ở release hiện tại.
 
 **TV2 — chưa review**
 

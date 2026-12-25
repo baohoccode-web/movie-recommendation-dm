@@ -2,6 +2,8 @@
 
 **Trình PM duyệt** · Mốc main `9d1756c` · 8 adapter E01 đã tích hợp, CI đạt. Áp dụng S01–S05 và [engineering alignment E01](methods/e01.md#yêu-cầu-hiện-hành-trước-x01--engineering-alignment). Kế hoạch này chỉ dành cho benchmark primary; các bước chạy dưới đây thực hiện sau phê duyệt X01-A.
 
+Ghi chú sau release: đây là kế hoạch X01-A tại thời điểm lập. Số lượng 10 run ở các mục lịch sử là lỗi đếm trong kế hoạch (6 deterministic + 2 × 3 seed = 12). X01-C/D đã khóa và đánh giá đủ 12 run; số liệu chính thức nằm trong [X01 final results](x01_final_results.md).
+
 ## 1. Bundle và giao thức chung
 
 - Dùng `data/processed/ml1m/warm_topk_v1`, `shared-data-v1`, schema `ml1m-prepared-v1`, preprocessing `d03-v1`, mapping `sorted-raw-id-v1`. Chốt `processed_fingerprint` = `515f4540dd4f562784b410c8423befa2b8d0a2565d3a4790b35db1795a30cf9c` theo [D03 primary report](../reports/d03_ml1m_primary.json) và evidence E01. Train có 800.168 ratings, 5.400 user, 3.662 phim, 463.021 positive pairs. Validation có 492 eligible user và 1.680.231 lượt ứng viên.

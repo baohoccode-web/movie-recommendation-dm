@@ -1,5 +1,8 @@
-# Dataset decision
-## Đã chốt
+# Dữ liệu nghiên cứu
+
+MovieLens 1M là bộ dữ liệu chính thức của release. Thông tin MovieLens 20M bên dưới được giữ để tham khảo cho hướng mở rộng đã hoãn; pipeline hiện tại không tải hoặc xử lý 20M.
+
+## Nguồn dữ liệu
 - MovieLens 1M: https://grouplens.org/datasets/movielens/1m/
 - README: https://files.grouplens.org/datasets/movielens/ml-1m-README.txt
 - ZIP nguồn chính thức: https://files.grouplens.org/datasets/movielens/ml-1m.zip
