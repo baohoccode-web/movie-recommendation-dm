@@ -1,5 +1,6 @@
-# Method notes
-Use one file per model ID. Include paper references, mathematical formulation, pseudocode, implementation decisions, trade-offs, agreed configuration/search grid, tests, measured results, limitations and reproduction instructions. Record the reference implementation, version and license when used. Record pilot results when an appropriate pilot is authorized and run. Attribute reused code.
+# Tài liệu các phương pháp
+
+Mỗi note ghi công thức, nguồn tham khảo, quyết định triển khai, cấu hình, kiểm thử, kết quả và giới hạn của một phương pháp. Các mốc nghiên cứu và kiểm thử cũ được giữ làm bằng chứng; kết quả test chính thức nằm trong [X01](../x01_final_results.md).
 
 See [method inventory](../04_methods.md), [current implementation status and assignments](../08_roles_and_roadmap.md#current-implementation-status) and [quality gates](../13_quality.md). Dated research, reviews, smoke runs and release-stage checklists in the individual notes are historical evidence. Reuse accepted evidence and apply the checks relevant to the current task.
 

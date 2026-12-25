@@ -1,5 +1,5 @@
 # Roles, ownership & roadmap
-Chưa biết tên/thời hạn thật; TV1/TV2/TV3 là placeholders. PM là vai trò kiêm nhiệm (đề xuất bạn), chưa gán vào TV nào. Không lấy số model làm thước đo workload.
+TV1/TV2/TV3 là ký hiệu phân công; tên và đóng góp thực tế do nhóm xác nhận. PM là vai trò kiêm nhiệm. Không lấy số model làm thước đo workload.
 | Vai trò | Chính | Phụ / review | Sản phẩm |
 |---|---|---|---|
 | TV1 Data & similarity | data ingestion, EDA, common split, Most Popular, ItemCF, Content, UserCF | review UI data/inference; clustering analysis | manifest + 4 adapters + data tests |
@@ -8,7 +8,7 @@ Chưa biết tên/thời hạn thật; TV1/TV2/TV3 là placeholders. PM là vai 
 | PM (kiêm) | priority, scope, decision log, PR merge/release | ensure independent review, prevent leakage | frozen protocol and final integration |
 | Cả nhóm | paper notes, tests, report/demo | cross-review | reproducible deliverables |
 
-## Task backlog (IDs; chưa tạo GitHub issues)
+## Kế hoạch và phạm vi công việc ban đầu
 | Task | Owner | Depends | Acceptance |
 |---|---|---|---|
 | P00 lock requirements/roles/deadline | PM+all | none | quyết định được ký nhận |
@@ -46,7 +46,7 @@ Additional audit, security-hardening, scalability or optimization milestones are
 
 ### Current implementation status
 
-Tình trạng theo lịch sử merge trong repository (main đã merge PR #9, #10, #11 và #12) và registry E01. Phạm vi tám model theo [D014](12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
+Tình trạng theo lịch sử merge trong repository, gồm PR #13 bàn giao R01, và registry E01. Phạm vi tám model theo [D014](12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
 
 | Task | Trạng thái |
 |---|---|
@@ -65,9 +65,9 @@ Tình trạng theo lịch sử merge trong repository (main đã merge PR #9, #1
 | W01-A | APPROVED — [Thiết kế demo Streamlit](10_demo.md). |
 | W01-B | COMPLETED, PR #12 merged — 8/8 checkpoint smoke, 3 trang, regression E01/D04. [Evidence](10_demo.md#6-w01-b--implementation-và-evidence). |
 | X03 | DEFERRED — MovieLens 20M ngoài phạm vi final release. |
-| R01 | READY FOR FINAL RELEASE — clean clone D03 khớp X01, X02 replay 75/75 dòng và 4/4 PNG, W01 8/8 checkpoint, 601 regression tests. [Bàn giao](r01_final_release.md). PM review và xác nhận release. |
+| R01 | Đã merge PR #13 — clean clone D03 khớp X01, X02 replay 75/75 dòng và 4/4 PNG, W01 8/8 checkpoint, 601 regression tests. [Bàn giao kỹ thuật](r01_final_release.md). Báo cáo và slide môn học chưa nằm trong bàn giao kỹ thuật. |
 
 TV1 đã chấp thuận S01–S05 về checkpoint, EDA, data preparation và hướng dẫn dự án. PR #9 đã merge tại `dbff163`, PR #11 tại `9d1756c`, PR #12 tại `7e7b17f`. Tuning thuộc X01, serving thuộc W01. Xem [ghi nhận quyết định](12_decisions.md#s01s04--engineering-simplification).
 
-Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
+Kế hoạch lịch sử: Task staging follows approved D03 scope: D03 prepares shared data, D04 implements and tests the proposed interface, D05 follows acceptance and independent review with TV2/TV3 before model integration.
 M0: charter, EDA pilot, lock split + APIs. M1: evaluator+POP complete; then parallel models. M2: all models unit+smoke, validation tuning. M3: freeze/test and analysis. M4: demo/report; 20M only if budget available. Suggested 4–6 weeks if team capacity supports; confirm with course deadline. Cross-review TV1->TV3->TV2->TV1; no self-approval.

@@ -1,9 +1,35 @@
-# Architecture & contracts
-Dependency direction: data -> model adapters -> evaluator/experiment runner -> serving -> UI; models never import UI, runner or evaluator. Notebook calls package, not reverse.
-- configs: JSON, dataset/protocol/models/experiments; resolved config canonical hash.
-- data: raw/interim/processed ignored; manifest fingerprint split.
-- Model API: D04 `Recommender` extends `Scorer` with `fit(train)`, `score(user_id,candidate_ids)`, capability, save/load. `model_metadata.json` records contract/model version and prepared bundle fingerprints; validate before restoring model state. Internal contiguous indices; public raw IDs. Batch API optional.
-- Evaluation: shared `EvaluationBundle`, stable ranking helper, proposed common `recommend_with_fallback` and audit counts. Metric aggregation and full experiment runner belong to E01. See [D04 versioned contract](15_shared_data_contract.md), pending review.
-- Run layout artifacts/<dataset>/<protocol>/<model>/<run_id>/{config.json,manifest.json,metrics.json,per_user.parquet,checkpoint/,logs/}; no artifacts in Git. Manifest includes code revision, dataset and split fingerprints, package lock hash, seed/device/timing. Demo only loads artifacts with matching IDs and schema; report missing model instead of fake output.
-- reports contains reviewed aggregates, figures, methodology and final report. No raw IDs or demographics in public artifacts.
-Interfaces versioned, any breaking change needs PM-approved decision + integration tests and migration. Module dirs are stable; new algorithms/configs add files without restructuring. This is a durable frame, not promise no changes ever.
+# Kiến trúc hệ thống
+
+Dữ liệu được chuẩn bị một lần và dùng chung cho các mô hình. Evaluator và demo dùng cùng chính sách candidate, ranking và fallback, nhưng đọc những phần dữ liệu khác nhau.
+
+| Thành phần | Trách nhiệm |
+| --- | --- |
+| `configs/` | Khai báo dataset, protocol, cấu hình mô hình và benchmark. |
+| `movie_rec.data` | Tải, xác minh, chia theo thời gian, tạo mapping và bundle. |
+| `movie_rec.models` | Cài đặt tám adapter: fit, score, save/load. Không tự chia dữ liệu hay tính metric. |
+| `movie_rec.evaluation` | Xây dựng candidate/relevant set, ranking, fallback và metric. |
+| `movie_rec.experiments` | Resolve config, quản lý manifest, validation, freeze và test. |
+| `movie_rec.serving` | Nạp train bundle và checkpoint đã khóa để inference. |
+| `apps/streamlit/` | Giao diện gợi ý, so sánh mô hình và đọc kết quả tổng hợp. |
+
+## Hợp đồng dữ liệu và mô hình
+
+`Recommender` mở rộng `Scorer` với `fit(train)`, `score(user_id, candidate_ids)`, capability và save/load. Sử dụng raw ID ở API công khai, mapping index liên tục ở nội bộ. `model_metadata.json` chứa version và fingerprint để kiểm tra tương thích khi load. Xem [shared data contract](15_shared_data_contract.md).
+
+Evaluator đọc evaluation partition riêng; demo chỉ đọc train và checkpoint. Notebook gọi module từ package, không chứa logic cốt lõi thay cho package.
+
+## Cấu trúc artifact
+
+```text
+artifacts/<dataset>/<protocol>/<model>/<run_id>/
+  config.json
+  manifest.json
+  metrics.json
+  per_user.parquet
+  checkpoint/
+  logs/
+```
+
+Manifest ghi revision, fingerprint dữ liệu, source/lock hash, seed, device và thời gian. Run validation đã freeze còn có `frozen.json`. Xem [R01](r01_final_release.md) để biết các run chính thức và các file cần bàn giao. Artifact thực nghiệm lưu local; Git chỉ lưu code, config, tài liệu và số liệu tổng hợp đã rà soát.
+
+Mọi thay đổi phá vỡ hợp đồng phải được review và có kiểm thử tích hợp tương ứng.

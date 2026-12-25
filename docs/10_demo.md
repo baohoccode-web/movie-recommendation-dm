@@ -1,8 +1,8 @@
 # W01-A · Thiết kế demo Streamlit
 
-23/12/2026 · W01-A đã duyệt · **W01 READY FOR REVIEW**
+23/12/2026 · Thiết kế và bằng chứng W01; đã triển khai và merge trong PR #12. Xem [R01](r01_final_release.md) cho kiểm tra bàn giao cuối.
 
-Demo local MovieLens 1M phục vụ buổi bảo vệ, gồm ba trang. Nguồn sự thật là [D04](15_shared_data_contract.md), [X01 final results](x01_final_results.md) và [X02 research analysis](x02_research_analysis.md). Chỉ triển khai sau khi PM duyệt thiết kế.
+Demo local MovieLens 1M phục vụ buổi bảo vệ, gồm ba trang. Nguồn sự thật là [D04](15_shared_data_contract.md), [X01 final results](x01_final_results.md) và [X02 research analysis](x02_research_analysis.md). Các mục thiết kế và acceptance dưới đây ghi lại phạm vi W01 đã duyệt.
 
 ## 1. Giao diện
 
@@ -59,7 +59,6 @@ TV3 pin tám run ID, seed và SHA-256 validation manifest tương ứng ở X01 
 apps/streamlit/
   app.py                           # TV1 — navigation, UI hai trang inference, data/cache
   benchmark.py                     # TV2 — trang Benchmark & Analysis
-  README.md                        # TV1 — cập nhật hướng dẫn chạy local
 src/movie_rec/
   serving/demo.py                  # TV3 — danh sách checkpoint X01, loader và inference
   evaluation/recommendation.py     # TV3 — tách helper fallback dùng chung (file hiện có)
@@ -97,7 +96,7 @@ Ghi chú evidence mô tả trên warm cohort, chưa có kiểm định ý nghĩa
 
 ## 6. W01-B · Implementation và evidence
 
-Demo đã triển khai theo thiết kế được duyệt. [README demo](../apps/streamlit/README.md) có lệnh chạy và smoke test. Dependency `demo` dùng Streamlit 1.69.0 trong `uv.lock`; theme local dùng màu teal và nền sáng để trình chiếu.
+Demo đã triển khai theo thiết kế được duyệt. [README dự án](../README.md#bắt-đầu) và [R01](r01_final_release.md) có lệnh chạy và smoke test. Trong bảng comparison, thứ hạng để trống nếu phim không được model gợi ý; dấu `*` biểu thị popularity fallback. Dependency `demo` dùng Streamlit 1.69.0 trong `uv.lock`; theme local dùng màu teal và nền sáng để trình chiếu.
 
 ```powershell
 uv run --locked --extra pipeline --extra demo streamlit run apps/streamlit/app.py
@@ -116,4 +115,4 @@ uv run --locked --extra pipeline --extra demo python scripts/w01_smoke.py
 
 AI triển khai và chạy evidence local từ contract đã duyệt. TV1/TV2/TV3 review độc lập theo §5 trước khi PM merge. W01-B sử dụng checkpoint frozen, `MostPopular.load` xác minh positive counts theo API có sẵn. Kết quả X01/X02 được đọc từ evidence tổng hợp. Không có benchmark mới hoặc truy cập nhãn test thực tế. Lỗi hardlink OneDrive khi sync dependency được xử lý bằng `--link-mode copy`.
 
-**W01 READY FOR REVIEW**
+W01 đã merge trong PR #12; kiểm tra lại ở clean clone được ghi trong R01.

@@ -1727,15 +1727,7 @@ The default integration test contains a self-contained synthetic contract
 fixture covering frozen config, version, empty-directory checkpoint, D04
 metadata, candidate exclusion and supported-first fallback. It has no Git or
 external source dependency. The actual historical E01 runner/evaluator test
-was retained as an explicit pinned replay at
-`tests/integration/e01_pinned_replay.py`; it fails explicitly if the reviewed
-commit is missing. To reproduce that separate compatibility gate:
-
-```bash
-git fetch origin feat/e01-evaluation-pipeline
-git cat-file -t be13a3f1feb54a009cfebb0ee5601d5bb2209fe7
-uv run --locked --extra eda --extra pipeline pytest tests/integration/e01_pinned_replay.py
-```
+was retained as an explicit pinned replay in the [R01 source snapshot](https://github.com/baohoccode-web/movie-recommendation-dm/blob/5dfb5e8d36e0468e8126341087b5c285f7923f66/tests/integration/e01_pinned_replay.py), against E01 revision `be13a3f1feb54a009cfebb0ee5601d5bb2209fe7`. This was a pre-merge compatibility check, not part of default pytest collection. The E01 feature branch has since been deleted after merge; the replay remains in Git history and is no longer maintained on main. Current integration tests exercise the merged E01 registry and adapters.
 
 The pinned replay passed against real E01 source and toy inputs. Once E01 is
 accepted, add the UserCF import and `"usercf": (UserCF, UserCF.model_version)`

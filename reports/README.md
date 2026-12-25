@@ -1,12 +1,18 @@
-# reports
+# Báo cáo và biểu đồ
 
-Aggregate results and final reports for review.
+Các file tại đây là kết quả tổng hợp đã được ghi nhận trong quá trình thực nghiệm MovieLens 1M, không chứa dữ liệu rating theo từng người dùng.
 
-- [D02 MovieLens 1M EDA report](d02_ml1m.md) — approved by TV1, preserved at commit `9fa148eafc82d9a55e4d2e54d8ed719888c4e433`.
-- [Measured aggregate summary](d02_ml1m_summary.json) and [research figures](figures/d02_ml1m/).
-- [D02 final review and protocol readiness](d02_protocol_readiness.md) and [computed audit JSON](d02_protocol_readiness.json) — approved by TV1.
-- [D03 unified preprocessing pipeline](d03_pipeline.md), [primary aggregate manifest/report](d03_ml1m_primary.json) and [development sensitivity report](d03_ml1m_sensitivity.json) — approved by TV1, commit `c851da4c48962ad41e9589e60fdd818bae24992a`.
-- [D04 integration readiness](d04_integration_readiness.md) and [computed contract smoke checks](d04_contract_checks.json) — TV1 technical approval, commit `cac556808d76fa878fc73d16cd7539c9d0bf2d24`; TV2/TV3 review pending.
-- [D05 Data Foundation handover readiness](d05_handover_readiness.md) — independent review and merge acceptance pending.
+| Nội dung | Báo cáo / bằng chứng |
+| --- | --- |
+| Khám phá dữ liệu (D02) | [Báo cáo EDA](d02_ml1m.md), [số liệu tổng hợp](d02_ml1m_summary.json), [đánh giá giao thức](d02_protocol_readiness.md), [audit JSON](d02_protocol_readiness.json) |
+| Tiền xử lý (D03) | [Quy trình](d03_pipeline.md), [primary](d03_ml1m_primary.json), [sensitivity](d03_ml1m_sensitivity.json) |
+| Hợp đồng dữ liệu (D04) | [Kiểm tra tích hợp](d04_integration_readiness.md), [contract checks](d04_contract_checks.json) |
+| Bàn giao dữ liệu (D05) | [Readiness](d05_handover_readiness.md) |
+| Benchmark tám mô hình | [Kết quả X01](../docs/x01_final_results.md), [phân tích X02](../docs/x02_research_analysis.md) |
 
-The reviewed D02 JSON reports are pinned evidence for D03. To rerun exploration on the current branch, use `uv run --extra eda python -m movie_rec.data.eda_cli --output artifacts/d02_replay`; exact D02 provenance is available on the D02 branch. Model benchmarks have not run.
+## Biểu đồ
+
+- [figures/d02_ml1m/](figures/d02_ml1m/): 10 hình EDA. Biểu đồ sparsity biểu diễn mật độ tổng hợp trong các block lấy mẫu 20 user × 20 phim.
+- [figures/x02_ml1m/](figures/x02_ml1m/): 4 hình từ kết quả X01 đã lưu, được Streamlit đọc trực tiếp. Caption và hướng dẫn tái lập nằm trong [X02](../docs/x02_research_analysis.md).
+
+Hai JSON D02 đã duyệt còn được pipeline D03 dùng để kiểm tra dữ liệu và giao thức; không xóa hoặc sửa tùy ý. Xem [R01](../docs/r01_final_release.md) để tái lập phân tích từ artifact gốc, không cần chạy lại benchmark.

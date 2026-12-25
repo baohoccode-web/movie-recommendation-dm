@@ -1,6 +1,0 @@
-{
-  "id": "ml20m",
-  "source": "https://files.grouplens.org/datasets/movielens/ml-20m.zip",
-  "raw_dir": "data/raw/ml20m",
-  "status": "extension"
-}
