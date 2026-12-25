@@ -1,15 +1,52 @@
-# Personalized Movie Recommendation — Data Mining
-Đồ án nhóm 3 người | MovieLens 1M (benchmark chính).
+# Personalized Movie Recommendation
 
-Xem [bàn giao R01](docs/r01_final_release.md) để tái lập môi trường, chuẩn bị shared bundle, sử dụng checkpoint và xem kết quả kiểm tra cuối. [Roadmap](docs/08_roles_and_roadmap.md) ghi phân công và trạng thái triển khai.
+Đồ án môn Khai phá dữ liệu (Data Mining), thực hiện bởi nhóm ba thành viên.
 
-## Mục tiêu
-Xếp hạng Top-K phim chưa được người dùng đánh giá, dựa trên lịch sử rating và metadata sẵn có. MovieLens không ghi nhận nhật ký xem thực tế. So sánh bảy phương pháp với Most Popular dưới cùng giao thức, trong đó UserCF và ItemCF đối chiếu hai cách khai thác neighborhood trên positive train.
+Mục tiêu của nhóm là xây dựng hệ thống gợi ý phim dựa trên lịch sử đánh giá của người dùng, đồng thời so sánh các phương pháp gợi ý trong cùng một điều kiện thực nghiệm. Hệ thống trả về danh sách Top-K phim mà người dùng chưa từng đánh giá trong phần lịch sử được cung cấp.
 
-Tám phương pháp đã được duyệt gồm Most Popular, ItemCF, Content, FP-Growth, EASE, BPR-MF, LightGCN và UserCF. Xem [phương pháp và phạm vi benchmark](docs/04_methods.md) và [D014](docs/12_decisions.md#d014--m07-scope-and-roadmap-reconciliation).
+Ngoài chất lượng xếp hạng, nhóm cũng xem xét độ phủ danh mục phim và chi phí tính toán. Phần demo được triển khai bằng Streamlit để có thể quan sát và so sánh kết quả gợi ý của từng mô hình.
+
+## Dữ liệu và phương pháp đánh giá
+
+Nhóm sử dụng [MovieLens 1M](https://grouplens.org/datasets/movielens/1m/) của GroupLens, gồm 1.000.209 lượt đánh giá từ 6.040 người dùng trên 3.706 phim có ít nhất một lượt đánh giá. Rating có giá trị từ 1 đến 5. Đây là dữ liệu đánh giá phim, không phải lịch sử xem phim thực tế.
+
+Quy trình thực nghiệm:
+
+- Chia dữ liệu theo thời gian trên toàn bộ tập rating, với tỷ lệ train/validation/test là 80/10/10.
+- Xem rating từ 4 trở lên là tương tác tích cực; huấn luyện trên train và chọn cấu hình bằng validation trước khi đánh giá trên test.
+- Xếp hạng toàn bộ phim ứng viên trong danh mục train, loại những phim người dùng đã đánh giá trước thời điểm đánh giá.
+- Đánh giá trên 990 người dùng đủ điều kiện trong tập test, tại K = 5, 10 và 20. Các chỉ số gồm Precision, Recall, NDCG, Coverage và Novelty; NDCG@10 là chỉ số chính.
+
+Xem [giao thức đánh giá](docs/06_evaluation.md) và [quy trình xử lý dữ liệu](docs/05_data_pipeline.md) để biết cách chia tập, tạo tập ứng viên và tránh rò rỉ dữ liệu.
+
+## Kết quả thực nghiệm
+
+Nhóm so sánh tám phương pháp, từ baseline Most Popular tới các mô hình học biểu diễn như BPR-MF và LightGCN. Bảng dưới ghi kết quả trên test tại K = 10.
+
+| Mô hình | Cách tiếp cận | NDCG@10 | Recall@10 |
+| --- | --- | ---: | ---: |
+| LightGCN | Học embedding trên đồ thị người dùng – phim | **0.243641** | 0.070860 |
+| EASE | Học quan hệ giữa các phim bằng mô hình tuyến tính có regularization | 0.241255 | **0.073290** |
+| BPR-MF | Phân rã ma trận với hàm mất mát xếp hạng cặp | 0.238540 | 0.067861 |
+| UserCF | Gợi ý theo những người dùng có sở thích tương đồng | 0.236302 | 0.065668 |
+| ItemCF | Gợi ý theo độ tương đồng giữa các phim | 0.230327 | 0.058589 |
+| FP-Growth | Khai thác tập phim thường xuất hiện cùng nhau và luật kết hợp | 0.219152 | 0.054202 |
+| Most Popular | Xếp hạng theo số lượt đánh giá tích cực | 0.208176 | 0.055395 |
+| Content-based | So khớp thể loại phim với hồ sơ sở thích của người dùng | 0.025734 | 0.004508 |
+
+BPR-MF và LightGCN được chạy với ba seed (42, 123 và 2026); bảng là giá trị trung bình của ba lần chạy đối với hai mô hình này. Sáu phương pháp còn lại là các mô hình xác định, mỗi mô hình có một kết quả test.
+
+LightGCN đạt NDCG@10 cao nhất, nhưng EASE chỉ thấp hơn khoảng 0,0024 điểm và có Recall@10 cao hơn. BPR-MF có độ phủ danh mục rộng hơn cả hai mô hình này tại K = 10. Content-based có độ phủ và novelty cao nhưng chất lượng xếp hạng thấp; phiên bản thực nghiệm chỉ sử dụng thể loại phim làm đặc trưng.
+
+Kết quả mới phản ánh nhóm người dùng đã có lịch sử tương tác (warm-start) trên MovieLens 1M. Nhóm chưa đánh giá cold-start, MovieLens 20M hay kiểm định ý nghĩa thống kê giữa các mô hình.
+
+[Xem toàn bộ kết quả, cấu hình và từng seed](docs/x01_final_results.md) · [Phân tích kết quả và biểu đồ](docs/x02_research_analysis.md) · [Chi tiết các phương pháp](docs/04_methods.md)
 
 ## Bắt đầu
-Python 3.12, Git và uv 0.13.13. Clone main đã merge X01–X02–W01, rồi cài môi trường demo đã khóa.
+
+### 1. Cài đặt môi trường
+
+Cần Git, Python 3.12 và [uv](https://docs.astral.sh/uv/) (phiên bản đã kiểm tra: 0.13.13).
 
 ```bash
 git clone https://github.com/baohoccode-web/movie-recommendation-dm.git
@@ -17,79 +54,61 @@ cd movie-recommendation-dm
 uv sync --locked --group dev --extra pipeline --extra demo
 ```
 
-Xem [setup](docs/09_setup.md) nếu cần xử lý môi trường (OneDrive có thể cần `--link-mode copy`). Thêm extra `eda` cho script phân tích X02 và `neural` cho bộ regression đầy đủ. Demo sử dụng CPU với checkpoint đã lưu.
+### 2. Chuẩn bị dữ liệu và checkpoint
 
-### Chuẩn bị dữ liệu khi cần
-
-Dùng lại prepared bundle local tương thích theo [D04](docs/15_shared_data_contract.md#1-chuẩn-bị-local-trên-máy-thành-viên). Nếu chưa có dữ liệu nguồn đã xác minh, đọc [điều khoản và hướng dẫn D01](docs/03_datasets.md#d01--tải-và-xác-minh-movielens-1m), rồi chạy:
+Đọc [điều khoản sử dụng MovieLens 1M và hướng dẫn tải dữ liệu](docs/03_datasets.md) trước khi chạy. Nếu chưa có bộ dữ liệu đã xử lý tương thích, thực hiện từ thư mục gốc của repository:
 
 ```bash
 uv run --locked --extra pipeline --extra demo python -m movie_rec.data
-```
-
-Nếu chưa có prepared bundle primary tương thích, chạy D03 sau D01:
-
-```bash
 uv run --locked --extra pipeline --extra demo python -m movie_rec.data.prepare --protocol warm_topk_v1
 ```
 
-Kết quả lưu local dưới `data/processed/ml1m/warm_topk_v1/`. Fingerprint phải khớp X01 (`515f4540…cf9c`). D03 sử dụng evidence D02 đã duyệt có sẵn trong repository.
+Bộ dữ liệu đã xử lý nằm tại `data/processed/ml1m/warm_topk_v1/`. Nếu đã có bundle khớp fingerprint của benchmark (ghi đầy đủ trong [R01](docs/r01_final_release.md)), có thể dùng lại mà không cần xử lý lại dữ liệu.
 
-### Chạy demo
+Để chạy đầy đủ chức năng gợi ý, cần tám checkpoint validation đã được khóa cho benchmark, cùng config và manifest tương ứng. Giữ nguyên các đường dẫn trong `artifacts/ml1m/warm_topk_v1/` theo [hướng dẫn bàn giao](docs/r01_final_release.md). Checkpoint không được lưu trên GitHub; thành viên nhóm cần nhận bản hợp lệ qua kênh phù hợp với điều khoản dữ liệu.
 
-Nhận tám checkpoint frozen và metadata tương ứng theo [bàn giao R01](docs/r01_final_release.md#2-shared-bundle-và-checkpoint-demo). Kiểm tra toàn bộ model rồi mở Streamlit.
+### 3. Chạy demo
 
 ```bash
 uv run --locked --extra pipeline --extra demo python scripts/w01_smoke.py
 uv run --locked --extra pipeline --extra demo streamlit run apps/streamlit/app.py
 ```
 
-Demo gồm Movie Recommendation, Model Comparison và Benchmark & Analysis. BPR-MF và LightGCN dùng seed 42 cho inference. Xem [hướng dẫn demo](apps/streamlit/README.md).
+Mở http://localhost:8501 trên trình duyệt. Demo chạy trên CPU, không cần huấn luyện lại mô hình.
 
-## Kết quả nghiên cứu
+- **Movie Recommendation:** chọn người dùng, mô hình và K để xem danh sách phim gợi ý cùng lịch sử rating trong train.
+- **Model Comparison:** so sánh thứ hạng phim của nhiều mô hình trên cùng một người dùng.
+- **Benchmark & Analysis:** xem các bảng kết quả thực nghiệm và biểu đồ phân tích. Trang này vẫn đọc được nếu chưa có dataset và checkpoint.
 
-Benchmark X01 gồm 12 final test run, tám model và 990 eligible warm user. LightGCN có NDCG@10 cao nhất theo mean ba seed (0,243641). EASE đạt 0,241255 và dẫn Recall@10 (0,073290). POP đạt 0,208176 NDCG@10. Xem [bảng đầy đủ X01](docs/x01_final_results.md) và [phân tích, limitations, bốn biểu đồ X02](docs/x02_research_analysis.md). Final release tái sử dụng kết quả đã khóa, tái lập X02 từ artifact có sẵn và kiểm tra demo. MovieLens 20M nằm ngoài phạm vi release này.
+Danh sách gợi ý trong demo chỉ sử dụng lịch sử train, trong khi benchmark test còn loại các phim đã được đánh giá ở validation. Hai mô hình BPR-MF và LightGCN dùng checkpoint seed 42 cho demo; bảng benchmark vẫn thể hiện trung bình ba seed.
 
-## Đọc tài liệu theo thứ tự
-1. [Đề tài và phạm vi](docs/01_project_charter.md)
-2. [Problem definition và câu hỏi nghiên cứu](docs/02_research_questions.md)
-3. [Dataset và quản trị dữ liệu](docs/03_datasets.md)
-4. [Phương pháp và literature review](docs/04_methods.md)
-5. [EDA, tiền xử lý](docs/05_data_pipeline.md)
-6. [Protocol đánh giá](docs/06_evaluation.md)
-7. [Kiến trúc và contract](docs/07_architecture.md)
-8. [Phân công và kế hoạch](docs/08_roles_and_roadmap.md)
-9. [Cài đặt và chạy local](docs/09_setup.md)
-10. [Demo](docs/10_demo.md)
-11. [Nguồn và đối chiếu slide](docs/11_references.md)
-12. [Decision log](docs/12_decisions.md)
-13. [Kiểm thử và Definition of Done](docs/13_quality.md)
-14. [Mẫu thí nghiệm](docs/14_experiment_template.md)
-15. [Shared Data Contract và team handover](docs/15_shared_data_contract.md)
-16. [Data Foundation release handover](docs/16_data_handover.md)
-17. [R01 final release handover](docs/r01_final_release.md)
+## Cấu trúc thư mục
 
-[Method notes và evidence triển khai](docs/methods/README.md) chứa công thức, cấu hình, kết quả và ghi chú từng adapter.
-
-## Quy trình nhóm
-Không push trực tiếp main sau khi khởi tạo. Tạo nhánh theo task, mở PR, reviewer độc lập thực thi test, PM phê duyệt. Xem [CONTRIBUTING](CONTRIBUTING.md) và [AI rules](AGENTS.md). Không commit dataset, model weights, thông tin cá nhân hoặc file bài giảng; chỉ công bố báo cáo tổng hợp đã rà soát.
-
-## Khung repository
+```text
+src/movie_rec/
+├── data/          # Tải, kiểm tra và tiền xử lý dữ liệu
+├── models/        # Cài đặt tám phương pháp gợi ý
+├── evaluation/    # Tập ứng viên, xếp hạng và chỉ số đánh giá
+├── experiments/   # Quản lý cấu hình và các lần chạy thực nghiệm
+└── serving/       # Nạp checkpoint và tạo gợi ý
+apps/streamlit/    # Giao diện demo
+configs/           # Cấu hình dữ liệu, mô hình và protocol
+notebooks/         # Khám phá dữ liệu
+scripts/           # Script kiểm tra và phân tích
+tests/             # Kiểm thử
+reports/           # Báo cáo tổng hợp và biểu đồ
+docs/              # Tài liệu kỹ thuật
 ```
-configs/                 # dataset, protocol, model defaults, experiments
-data/                    # raw/interim/processed: local, ignored
-docs/                    # đặc tả nghiên cứu, quyết định, nguồn
-src/movie_rec/           # package dùng chung
-  data/                  # tải, validate, split, feature
-  models/                # 8 phương pháp theo kế hoạch (mỗi module độc lập)
-  evaluation/            # candidates, metrics, runner
-  experiments/           # orchestrator, manifest, reproducibility
-  serving/               # inference & artifact load
-apps/streamlit/          # giao diện đọc kết quả và inference
-notebooks/               # EDA / phân tích; không là source of truth
-scripts/                 # entrypoints mỏng
-tests/                   # unit, integration, fixtures
-artifacts/               # checkpoint và run output local
-reports/                 # bảng tổng hợp, báo cáo, figures
-.github/                 # CI và PR template
-```
+
+Dữ liệu gốc, dữ liệu đã xử lý, checkpoint và kết quả theo từng người dùng được lưu cục bộ trong `data/` và `artifacts/`, không đưa lên GitHub.
+
+## Tài liệu và tài liệu tham khảo
+
+- [Hướng dẫn bàn giao và tái lập kết quả](docs/r01_final_release.md)
+- [Thiết lập môi trường và xử lý lỗi](docs/09_setup.md)
+- [Kiến trúc và hợp đồng dữ liệu dùng chung](docs/15_shared_data_contract.md)
+- [Tài liệu công thức, triển khai từng mô hình](docs/methods/README.md)
+- [Nguồn bài báo và tài liệu tham khảo](docs/11_references.md)
+- [Quy trình đóng góp](CONTRIBUTING.md)
+
+Dữ liệu nghiên cứu được cung cấp bởi GroupLens Research. Xem [The MovieLens Datasets: History and Context](https://doi.org/10.1145/2827872) (Harper & Konstan, 2015). Việc sử dụng dữ liệu tuân theo [điều khoản MovieLens 1M](https://files.grouplens.org/datasets/movielens/ml-1m-README.txt).
